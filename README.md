@@ -11,6 +11,7 @@ Aarnin pelit. Palvelin hakee tämän repon muutaman minuutin välein.
 - `palvelin/server.js` – nettipelien palvelin (Node, ei riippuvuuksia), osoitteissa `/api/*`
 - `palvelin/paiva.js` – laskee joka päivälle uuden päivän pulman (`/api/ruskamaa/paiva`)
 - `palvelin/push.js` – vuoroilmoitukset (Web Push)
+- `palvelin/tarkista.sh` – turvatarkistus, joka vain lukee
 - `palvelin/asenna.sh` – palvelimen kertaluonteinen asennus
 
 Kun `server.js` tai `ruskamaa/engine.js` muuttuu, palvelin käynnistyy itse uudelleen, ja kesken olevat pelit jatkuvat.
