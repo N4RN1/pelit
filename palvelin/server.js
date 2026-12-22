@@ -109,7 +109,7 @@ const srv = http.createServer(async (q, s) => {
   const json = (c, d) => { s.writeHead(c, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); s.end(JSON.stringify(d)); };
   try {
     const u = new URL(q.url, 'http://x'), ip = ipOf(q);
-    if (q.method === 'GET' && u.pathname === '/api/tila') { let on = 0; rooms.forEach(r => r.players.forEach(p => p.res && on++)); return json(200, { ok: true, huoneita: rooms.size, pelaajia: on, kaynnissa_s: Math.round(process.uptime()), muisti_mb: Math.round(process.memoryUsage().rss / 1048576) }); }
+    if (q.method === 'GET' && u.pathname === '/api/tila') { let on = 0; rooms.forEach(r => r.players.forEach(p => p.res && on++)); return json(200, { ok: true, aika: new Date().toISOString().slice(0, 19) + 'Z', huoneita: rooms.size, pelaajia: on, kaynnissa_s: Math.round(process.uptime()), muisti_mb: Math.round(process.memoryUsage().rss / 1048576) }); }
     if (q.method === 'GET' && u.pathname === '/api/ruskamaa/virta') {
       const r = rooms.get(String(u.searchParams.get('k')).toUpperCase()), p = r && bySelf(r, u.searchParams.get('t'));
       s.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store, no-transform', 'x-accel-buffering': 'no' });
