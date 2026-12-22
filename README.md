@@ -3,6 +3,7 @@
 Aarnin pelit. Palvelin hakee tämän repon muutaman minuutin välein.
 
 - `ruskamaa/` – laatanlaskupeli: yksin tietokonetta vastaan tai netissä 2–5 pelaajaa
+  - `kampanja.js` – kampanjan maat, haastajat, pelityylit ja tavoitteet; `kartta.js` – kasvot ja kartta
 - `impostori/` – seurapeli
 - `palvelin/server.js` – nettipelien palvelin (Node, ei riippuvuuksia), osoitteissa `/api/*`
 - `palvelin/push.js` – vuoroilmoitukset (Web Push)

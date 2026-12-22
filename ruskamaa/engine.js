@@ -664,7 +664,31 @@ function* refine(S, p, moves, opt) {
 }
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
+/* Kampanjan haastajat pelaavat omalla tyylillään: tyyli painottaa samaa arviota eri tavoin.
+   st = { w: {city, road, circle, field, hand}, opp: paljonko häiritsee muita, sd: huolimattomuus, no: alueet joihin ei mene, max: linnakkeen koko jota ei vielä sulje } */
+function styled(S, t, p, st, rnd) {
+  const out = [], w = st.w || {}, g = k => w[k] ?? 1;
+  for (const pl of placements(S, t)) {
+    const m0 = mark(), cell = placeTile(S, pl.t, pl.r, pl.x, pl.y), opts = pieceOptions(S, cell, p);
+    for (const o of opts) {
+      if (st.no && o.seg >= 0 && st.no.includes(T[cell.t].segs[o.seg].k)) continue;
+      const m1 = mark(), ev = [];
+      if (o.recall) recall(S, p, ev);
+      if (o.seg >= 0) placePiece(S, cell, o.seg, p, o.h);
+      settle(S, cell, ev);
+      const ap = appraise(S), a = ap[p]; let v = a.score, opp = 0;
+      for (const k of ['city', 'road', 'circle', 'field', 'hand']) v += g(k) * a[k];
+      for (const e of ev) if (e.win.includes(p)) v += e.pts * ((e.k === C ? g('city') : e.k === R ? g('road') : g('circle')) - 1) - (e.k === C && st.max && e.cells.length < st.max ? 7 : 0);
+      for (let q = 0; q < S.np; q++) if (q !== p) opp = Math.max(opp, ap[q].sum);
+      out.push({ ...pl, seg: o.seg, h: !!o.h, recall: !!o.recall, v: v - (st.opp || 0) * opp + gauss(rnd) * (st.sd || 0) });
+      undo(m1);
+    }
+    undo(m0);
+  }
+  return out.length ? out.reduce((a, b) => b.v > a.v ? b : a) : null;
+}
 function* think(S, t, p, level, rnd) {
+  if (typeof level === 'object') return styled(S, t, p, level, rnd);
   if (level <= 1) {
     const ms = allMoves(S, t, p, naive); if (!ms.length) return null;
     const sd = level === 0 ? 3.2 : .9;
@@ -683,7 +707,7 @@ const run = g => { let r; do r = g.next(); while (!r.done); return r.value; };
 /* ---------- Peli ---------- */
 class Game {
   constructor(cfg) {
-    this.cfg = cfg; this.S = newState(cfg); this.log = []; this.drawn = null; this.over = false; this.skipped = [];
+    this.cfg = cfg; this.S = newState(cfg); this.log = []; this.drawn = null; this.over = false; this.skipped = []; this.done = []; // done = valmistuneet alueet
     this.rnd = rng(cfg.seed); this.ai = rng(cfg.seed ^ 0x5bd1e995);
     const S = this.S, main = [], riv = [];
     T.forEach((d, t) => {
@@ -694,7 +718,8 @@ class Game {
     shuffle(main, this.rnd); shuffle(riv, this.rnd);
     this.lake = cfg.aito ? LAKE2 : LAKE;
     this.deck = cfg.river ? [...riv, this.lake, ...main] : main;
-    for (const t of main) S.bag[t]++; S.total = main.length;
+    if (cfg.max && !cfg.feed) { main.length = Math.min(main.length, cfg.max); this.deck = cfg.river ? [...riv, this.lake, ...main] : main; } // kampanjan lyhyet ottelut
+    for (const t of main) S.bag[t]++; S.total = main.length; this.bag0 = S.bag.slice();
     this.riverLeft = cfg.river ? riv.length + 1 : 0;
     placeTile(S, cfg.river ? (cfg.v >= 2 ? SOURCE2 : SOURCE) : START, 0, 0, 0); S.cells[0].by = -1;
     this.hist = []; // nostot järjestyksessä: palvelin lähettää ne yksi kerrallaan, joten tulevat laatat eivät vuoda
@@ -727,6 +752,7 @@ class Game {
     const S = this.S, p = S.turn, ev = [];
     const m = { t: this.drawn, r: mv.r, x: mv.x, y: mv.y, seg: mv.seg, h: !!mv.h, recall: !!mv.recall };
     const cell = doMove(S, m, p, ev);
+    for (const e of ev) this.done.push({ k: e.k, n: e.k >= M ? 9 : e.f.tl.length, pts: e.pts, win: e.win, ps: e.ps.map(q => q.p), recall: !!e.recall });
     this.log.push([m.r, m.x, m.y, m.seg, m.h ? 1 : 0, m.recall ? 1 : 0]);
     for (const e of ev) for (const w of e.win) this.stats[w][KIND[e.k]] += e.pts;
     S.turn = (p + 1) % S.np; J.length = 0;

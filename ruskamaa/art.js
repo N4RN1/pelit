@@ -13,8 +13,16 @@ const INK = {
   wall: '#b23a2a', wallLo: '#842418', trim: '#f6ead2', turf: '#86a24a', turfHi: '#a9c15f', turfLo: '#5c7a35',
   gold: '#f4bd3a', goldLo: '#b97a16', stone: '#cfd3cd', stoneLo: '#7f8a88', moss: '#8d9d5a',
   spruce: '#2f5a43', spruceLo: '#1e4032', spruceHi: '#4a7a57', birch: '#f5cf47', birchLo: '#d99a25', bark: '#fbf5e8',
-  leaf: '#4c7d3d', leafLo: '#36602f', berry: '#f47a1c', berryHi: '#ffc070', shadow: 'rgba(25,45,20,.34)',
+  leaf: '#4c7d3d', leafLo: '#36602f', berry: '#f47a1c', berryHi: '#ffc070', shadow: 'rgba(25,45,20,.34)', birchTip: '#ffe58a', redTip: '#e88a4a', row: '#8cbd4f', row2: '#93c355', bloom: '#ffd84a',
+  sea: '#17454e', seaLine: '#1f5560', shore: '#3f7f86', deep: '#0c2f37',
 };
+/* Maiden värimaailmat: sama kuvitus, eri värit */
+const BASE = { ...INK }, LANDS = {
+  jarvi: { ground: '#69ad5c', groundHi: '#86c776', groundLo: '#57994f', crop: '#b7d97a', crop2: '#5f9a48', tick: '#3f8046', row: '#9cc761', row2: '#a5cf6a', bloom: '#c79be8', heath: '#b7cfa4', heath2: '#eff5e2', redTip: '#ffffff', birch: '#86c94f', birchLo: '#54993a', birchTip: '#c0ec84',
+    water: '#2580b0', waterHi: '#63bcdc', bank: '#4a8d4a', foam: '#e2f6fb', turf: '#6fa650', turfHi: '#97c96a', turfLo: '#4b7d3a', sea: '#22698d', seaLine: '#3180a5', shore: '#7cc6d6', deep: '#0f3d58' },
+};
+let landNow = null;
+function land(id) { if (landNow === id) return; landNow = id; Object.assign(INK, BASE, LANDS[id] || {}); cache.clear(); }
 
 function pathOf(ctx, pts, S) { ctx.moveTo(pts[0][0] * S, pts[0][1] * S); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0] * S, pts[i][1] * S); }
 function poly(ctx, S, pts, fill) { ctx.beginPath(); pathOf(ctx, pts, S); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); }
@@ -38,7 +46,7 @@ function birch(c, S, x, y, u, red) {
   poly(c, S, [[x - u * .05, y - u * .1], [x + u * .03, y - u * .12], [x + u * .03, y - u * .17]], '#4b3a34');
   const a = red ? INK.heath2 : INK.birch, b = red ? INK.heath : INK.birchLo;
   ell(c, S, x + u * .05, y - u * .72, u * .34, u * .4, b); ell(c, S, x - u * .03, y - u * .77, u * .29, u * .34, a);
-  ell(c, S, x - u * .1, y - u * .88, u * .11, u * .13, red ? '#e88a4a' : '#ffe58a');
+  ell(c, S, x - u * .1, y - u * .88, u * .11, u * .13, red ? INK.redTip : INK.birchTip);
 }
 function house(c, S, x, y, u, flip) { // hirsitupa turvekatolla
   const w = u * .5, h = u * .34, d = u * .34, f = flip ? -1 : 1, X = v => x + v * f;
@@ -128,9 +136,9 @@ function paintTile(ctx, S, t, r, opt = {}) {
   for (let i = 0; i < 4; i++) { // viljalohkot ja kynnösviivat
     const p = rp([.2 + rnd() * .6, .2 + rnd() * .6]), w = .11 + rnd() * .06, h = .07 + rnd() * .04, a = rnd() * .7 - .35;
     ctx.save(); ctx.translate(p[0] * S, p[1] * S); ctx.rotate(a); ctx.beginPath(); ctx.roundRect(-w * S, -h * S, 2 * w * S, 2 * h * S, .02 * S); ctx.fillStyle = INK.crop; ctx.fill(); ctx.clip();
-    ctx.strokeStyle = i & 1 ? '#8cbd4f' : '#93c355'; ctx.lineWidth = .013 * S; for (let y = -h; y < h; y += .032) { ctx.beginPath(); ctx.moveTo(-w * S, y * S); ctx.lineTo(w * S, y * S); ctx.stroke(); } ctx.restore();
+    ctx.strokeStyle = i & 1 ? INK.row : INK.row2; ctx.lineWidth = .013 * S; for (let y = -h; y < h; y += .032) { ctx.beginPath(); ctx.moveTo(-w * S, y * S); ctx.lineTo(w * S, y * S); ctx.stroke(); } ctx.restore();
   }
-  for (let i = 0; i < 26; i++) { const p = rp([rnd(), rnd()]); ell(ctx, S, p[0], p[1], .0075, .007, i % 3 ? '#fff8dc' : '#ffd84a'); }
+  for (let i = 0; i < 26; i++) { const p = rp([rnd(), rnd()]); ell(ctx, S, p[0], p[1], .0075, .007, i % 3 ? '#fff8dc' : INK.bloom); }
   ctx.strokeStyle = INK.tick; ctx.lineWidth = .008 * S;
   for (let i = 0; i < 34; i++) { const p = rp([rnd(), rnd()]); ctx.beginPath(); ctx.moveTo((p[0] - .012) * S, (p[1] - .016) * S); ctx.lineTo(p[0] * S, p[1] * S); ctx.lineTo((p[0] + .012) * S, (p[1] - .02) * S); ctx.stroke(); }
   // Joki
@@ -272,5 +280,5 @@ function sprite(t, r, size, berry, v = 0) {
   if (!c) { c = document.createElement('canvas'); c.width = c.height = size; paintTile(c.getContext('2d'), size, t, r, { berry, v }); cache.set(k, c); }
   return c;
 }
-window.ART = { has, ARMS, armOf, paintTile, sprite, folk, FOLK, INK, spruce, birch, house, aitta, church, barn, ell, poly, clear: () => cache.clear() };
+window.ART = { land, has, ARMS, armOf, paintTile, sprite, folk, FOLK, INK, spruce, birch, house, aitta, church, barn, ell, poly, clear: () => cache.clear() };
 })();
