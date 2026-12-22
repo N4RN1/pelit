@@ -3,7 +3,7 @@
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ENGINE = path.join(__dirname, '../ruskamaa/engine.js');
-const X = require(ENGINE), PUSH = path.join(__dirname, 'push.js'), push = require(PUSH);
+const X = require(ENGINE), PUSH = path.join(__dirname, 'push.js'), push = require(PUSH), DAILY = path.join(__dirname, 'paiva.js'), PUZZLE = path.join(__dirname, '../ruskamaa/puzzle.js');
 const PORT = +process.env.PORT || 8080, DATA = path.join(process.env.STATE_DIRECTORY || process.env.DATA || '/tmp', 'ruskamaa.json'), KEYS = path.join(path.dirname(DATA), 'push-avain.json');
 const CONTACT = process.env.CONTACT || 'https://62-83-194-227.sslip.io/';
 const TIMES = [0, 30, 60, 120, 180, 300, 600, 3600, 10800, 43200, 86400, 172800, 259200, 604800, ...(process.env.TEST_TIME ? [+process.env.TEST_TIME] : [])];
@@ -34,6 +34,7 @@ function load() {
 }
 let keys; // ilmoitusten allekirjoitusavain syntyy ensimmäisellä käynnistyksellä ja pysyy palvelimella
 try { keys = JSON.parse(fs.readFileSync(KEYS, 'utf8')); } catch { keys = push.newKeys(); try { fs.writeFileSync(KEYS, JSON.stringify(keys), { mode: 0o600 }); } catch (e) { console.error('avain:', e.message); } }
+const daily = require(DAILY)(path.dirname(DATA));
 const gameCfg = r => ({ ...r.cfg, np: r.players.length, seed: r.seed });
 
 /* ---------- Huoneet ---------- */
@@ -143,7 +144,8 @@ const srv = http.createServer(async (q, s) => {
   const json = (c, d) => { s.writeHead(c, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); s.end(JSON.stringify(d)); };
   try {
     const u = new URL(q.url, 'http://x'), ip = ipOf(q);
-    if (q.method === 'GET' && u.pathname === '/api/tila') { let on = 0; rooms.forEach(r => r.players.forEach(p => p.res && on++)); return json(200, { ok: true, aika: new Date().toISOString().slice(0, 19) + 'Z', huoneita: rooms.size, pelaajia: on, kaynnissa_s: Math.round(process.uptime()), muisti_mb: Math.round(process.memoryUsage().rss / 1048576) }); }
+    if (q.method === 'GET' && u.pathname === '/api/tila') { let on = 0; rooms.forEach(r => r.players.forEach(p => p.res && on++)); return json(200, { ok: true, puzzle: daily.ok(), aika: new Date().toISOString().slice(0, 19) + 'Z', huoneita: rooms.size, pelaajia: on, kaynnissa_s: Math.round(process.uptime()), muisti_mb: Math.round(process.memoryUsage().rss / 1048576) }); }
+    if (q.method === 'GET' && u.pathname === '/api/ruskamaa/paiva') { const d = u.searchParams.get('d') || ''; return json(200, daily.get(/^\d{4}-\d\d-\d\d$/.test(d) ? d : '')); }
     if (q.method === 'GET' && u.pathname === '/api/ruskamaa/virta') {
       const r = rooms.get(String(u.searchParams.get('k')).toUpperCase()), p = r && bySelf(r, u.searchParams.get('t'));
       s.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store, no-transform', 'x-accel-buffering': 'no' });
@@ -194,7 +196,7 @@ setInterval(() => {
   });
 }, 30e3).unref();
 // Kun GitHubista tulee uusi versio, tallenna ja sammu: systemd käynnistää uuden koodin
-const ver = () => [__filename, ENGINE, PUSH].map(f => { try { return hash(fs.readFileSync(f)); } catch { return ''; } }).join(); const v0 = ver();
+const ver = () => [__filename, ENGINE, PUSH, DAILY, PUZZLE].map(f => { try { return hash(fs.readFileSync(f)); } catch { return ''; } }).join(); const v0 = ver();
 setInterval(clock, 500).unref();
 setInterval(() => { const v = ver(); if (v !== v0 && !v.split(',').includes('')) quit(); }, 20e3).unref();
 function quit() { saveNow(); process.exit(0); }

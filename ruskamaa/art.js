@@ -13,13 +13,17 @@ const INK = {
   wall: '#b23a2a', wallLo: '#842418', trim: '#f6ead2', turf: '#86a24a', turfHi: '#a9c15f', turfLo: '#5c7a35',
   gold: '#f4bd3a', goldLo: '#b97a16', stone: '#cfd3cd', stoneLo: '#7f8a88', moss: '#8d9d5a',
   spruce: '#2f5a43', spruceLo: '#1e4032', spruceHi: '#4a7a57', birch: '#f5cf47', birchLo: '#d99a25', bark: '#fbf5e8',
-  leaf: '#4c7d3d', leafLo: '#36602f', berry: '#f47a1c', berryHi: '#ffc070', shadow: 'rgba(25,45,20,.34)', birchTip: '#ffe58a', redTip: '#e88a4a', row: '#8cbd4f', row2: '#93c355', bloom: '#ffd84a',
+  leaf: '#4c7d3d', leafLo: '#36602f', berry: '#f47a1c', berryHi: '#ffc070', shadow: 'rgba(25,45,20,.34)', birchTip: '#ffe58a', redTip: '#e88a4a', row: '#8cbd4f', row2: '#93c355', bloom: '#ffd84a', flora: '', lawn: '#a9cf6d', yardLo: '#5b3a3a',
   sea: '#17454e', seaLine: '#1f5560', shore: '#3f7f86', deep: '#0c2f37',
 };
 /* Maiden värimaailmat: sama kuvitus, eri värit */
 const BASE = { ...INK }, LANDS = {
   jarvi: { ground: '#69ad5c', groundHi: '#86c776', groundLo: '#57994f', crop: '#b7d97a', crop2: '#5f9a48', tick: '#3f8046', row: '#9cc761', row2: '#a5cf6a', bloom: '#c79be8', heath: '#b7cfa4', heath2: '#eff5e2', redTip: '#ffffff', birch: '#86c94f', birchLo: '#54993a', birchTip: '#c0ec84',
     water: '#2580b0', waterHi: '#63bcdc', bank: '#4a8d4a', foam: '#e2f6fb', turf: '#6fa650', turfHi: '#97c96a', turfLo: '#4b7d3a', sea: '#22698d', seaLine: '#3180a5', shore: '#7cc6d6', deep: '#0f3d58' },
+  aavikko: { flora: 'aavikko', ground: '#e2ba70', groundHi: '#eecb88', groundLo: '#d0a357', crop: '#c6c572', crop2: '#a9a04e', tick: '#b48742', row: '#aeb055', row2: '#b6b85e', bloom: '#ff7f5c', lawn: '#c3c76c', yard: '#8a4a34', yardHi: '#a35f42', yardLo: '#743c2b', post: '#c9a06a', postHi: '#efcf98', postLo: '#6d4524',
+    wall: '#f3e2bd', wallLo: '#cbb082', trim: '#4f8b95', turf: '#d5763c', turfHi: '#ee9b5c', turfLo: '#a44f28', shadow: 'rgba(90,50,15,.3)', sea: '#a5642f', seaLine: '#bb7a42', shore: '#f2d79c', deep: '#5e3317' },
+  tulivuori: { flora: 'tulivuori', ground: '#6d656c', groundHi: '#80777e', groundLo: '#5b535a', crop: '#8d8069', crop2: '#6b5f50', tick: '#494149', row: '#75694f', row2: '#7c7056', bloom: '#ff9b45', lawn: '#8b8578', yard: '#a3512f', yardHi: '#bd6a41', yardLo: '#873f23', post: '#4d4650', postHi: '#8d8590', postLo: '#221d25',
+    wall: '#e6ddd0', wallLo: '#ab9f92', trim: '#ffb347', turf: '#454a58', turfHi: '#6b7284', turfLo: '#2f333e', verge: '#d9bf86', asphalt: '#2b2d34', asphaltHi: '#3b3e47', water: '#f0601a', waterHi: '#ffc83e', bank: '#33242a', foam: '#fff4bd', shadow: 'rgba(15,5,10,.4)', sea: '#2b1a22', seaLine: '#4b2730', shore: '#9a4527', deep: '#120a0e' },
 };
 let landNow = null;
 function land(id) { if (landNow === id) return; landNow = id; Object.assign(INK, BASE, LANDS[id] || {}); cache.clear(); }
@@ -30,7 +34,28 @@ function ell(ctx, S, x, y, rx, ry, fill, a = 0) { ctx.beginPath(); ctx.ellipse(x
 function stroke(ctx, S, pts, w, col, dash, off) { ctx.beginPath(); pathOf(ctx, pts, S); ctx.lineWidth = w * S; ctx.strokeStyle = col; ctx.setLineDash(dash ? dash.map(d => d * S) : []); ctx.lineDashOffset = (off || 0) * S; ctx.stroke(); ctx.setLineDash([]); }
 
 /* ---------- Esineet (x,y = jalan paikka, u = koko) ---------- */
+function limb(c, S, pts, w, col) { c.beginPath(); pathOf(c, pts, S); c.lineWidth = w * S; c.strokeStyle = col; c.lineCap = c.lineJoin = 'round'; c.stroke(); }
+function cactus(c, S, x, y, u) {
+  ell(c, S, x + u * .16, y + u * .03, u * .34, u * .1, INK.shadow);
+  for (const [w, o, col] of [[.2, 0, '#2f6b45'], [.13, -.025, '#4f9a5c'], [.03, -.055, '#a5d694']]) { limb(c, S, [[x + o * u, y], [x + o * u, y - u * .85]], w * u, col); limb(c, S, [[x + o * u, y - u * .32], [x + (o - .27) * u, y - u * .38], [x + (o - .27) * u, y - u * .62]], w * .72 * u, col); limb(c, S, [[x + o * u, y - u * .46], [x + (o + .26) * u, y - u * .52], [x + (o + .26) * u, y - u * .74]], w * .72 * u, col); }
+  ell(c, S, x, y - u * .96, u * .08, u * .06, '#ff7f9c'); ell(c, S, x + u * .26, y - u * .82, u * .06, u * .045, '#ffb0c2');
+}
+function palm(c, S, x, y, u) {
+  ell(c, S, x + u * .2, y + u * .02, u * .4, u * .11, INK.shadow); limb(c, S, [[x, y], [x + u * .05, y - u * .4], [x + u * .02, y - u * .78]], u * .1, '#7a4d28'); limb(c, S, [[x - u * .015, y], [x + u * .035, y - u * .4], [x + u * .005, y - u * .78]], u * .045, '#b98350');
+  for (const [a, b, k] of [[-.5, -.62, '#3d7f42'], [.52, -.62, '#357240'], [-.42, -.98, '#5aa552'], [.44, -.98, '#4a9148'], [-.12, -1.16, '#79c063'], [.2, -1.14, '#5aa552']]) { c.beginPath(); c.moveTo(x * S, (y - u * .8) * S); c.quadraticCurveTo((x + a * .5 * u) * S, (y + (b - .28) * u) * S, (x + a * u) * S, (y + b * u) * S); c.quadraticCurveTo((x + a * .45 * u) * S, (y + (b + .02) * u) * S, x * S, (y - u * .74) * S); c.fillStyle = k; c.fill(); }
+  ell(c, S, x - u * .05, y - u * .74, u * .055, u * .055, '#8a4a22'); ell(c, S, x + u * .07, y - u * .73, u * .05, u * .05, '#6b3518');
+}
+function snag(c, S, x, y, u) { // palanut kelo
+  ell(c, S, x + u * .16, y + u * .02, u * .34, u * .1, INK.shadow); const p = (q, w) => { limb(c, S, q.map(([a, b]) => [x + a * u, y + b * u]), w * u, '#1b161c'); limb(c, S, q.map(([a, b]) => [x + (a - .02) * u, y + b * u]), w * .4 * u, '#5e5560'); };
+  p([[0, 0], [.02, -.95]], .12); p([[0, -.38], [-.26, -.62], [-.24, -.78]], .07); p([[.02, -.52], [.25, -.72], [.3, -.92]], .07); p([[.01, -.72], [-.13, -.94]], .05); ell(c, S, x + u * .3, y - u * .95, u * .05, u * .05, '#ff8a2a'); ell(c, S, x - u * .24, y - u * .8, u * .04, u * .04, '#ffc24a');
+}
+function ember(c, S, x, y, u) { // tulenvärinen pensaspuu
+  ell(c, S, x + u * .2, y + u * .02, u * .38, u * .12, INK.shadow); limb(c, S, [[x, y], [x, y - u * .5]], u * .1, '#2a1f24');
+  ell(c, S, x + u * .05, y - u * .68, u * .34, u * .36, '#a3321a'); ell(c, S, x - u * .03, y - u * .73, u * .28, u * .3, '#e2572b'); ell(c, S, x - u * .1, y - u * .82, u * .13, u * .13, '#ffa04d');
+}
+function boulder(c, S, x, y, u) { ell(c, S, x + u * .2, y + u * .04, u * .6, u * .2, INK.shadow); const d = INK.flora === 'aavikko'; poly(c, S, [[x - u * .5, y], [x - u * .38, y - u * .42], [x, y - u * .62], [x + u * .4, y - u * .4], [x + u * .52, y]], d ? '#a9672f' : '#2c242c'); poly(c, S, [[x - u * .5, y], [x - u * .38, y - u * .42], [x, y - u * .62], [x + u * .02, y - u * .2]], d ? '#d69553' : '#564a55'); }
 function spruce(c, S, x, y, u) {
+  if (INK.flora) return INK.flora === 'aavikko' ? cactus(c, S, x, y, u) : snag(c, S, x, y, u);
   ell(c, S, x + u * .22, y + u * .02, u * .42, u * .13, INK.shadow);
   poly(c, S, [[x - u * .06, y + u * .04], [x + u * .06, y + u * .04], [x + u * .05, y - u * .2], [x - u * .05, y - u * .2]], '#5a3520');
   for (let i = 0; i < 3; i++) {
@@ -41,6 +66,7 @@ function spruce(c, S, x, y, u) {
   }
 }
 function birch(c, S, x, y, u, red) {
+  if (INK.flora) return INK.flora === 'aavikko' ? palm(c, S, x, y, u * 1.05) : ember(c, S, x, y, u);
   ell(c, S, x + u * .22, y + u * .02, u * .4, u * .12, INK.shadow);
   poly(c, S, [[x - u * .055, y + u * .04], [x + u * .055, y + u * .04], [x + u * .035, y - u * .6], [x - u * .035, y - u * .6]], INK.bark);
   poly(c, S, [[x - u * .05, y - u * .1], [x + u * .03, y - u * .12], [x + u * .03, y - u * .17]], '#4b3a34');
@@ -115,6 +141,7 @@ function barn(c, S, x, y, u) { // harmaantunut heinälato
   P([[-.62, -.38], [.66, -.38], [.48, -.78], [-.44, -.78]], '#8f4433'); P([[-.44, -.78], [.48, -.78], [.52, -.69], [-.48, -.69]], '#b8604a');
 }
 function bale(c, S, x, y, u) { // valkoinen paalimuovikäärö
+  if (INK.flora) return boulder(c, S, x, y, u);
   ell(c, S, x + u * .25, y + u * .05, u * .62, u * .24, 'rgba(25,45,20,.35)');
   ell(c, S, x, y - u * .3, u * .5, u * .4, '#c9d0cf'); ell(c, S, x - u * .06, y - u * .34, u * .42, u * .34, '#f6f8f5'); ell(c, S, x + u * .2, y - u * .28, u * .2, u * .28, '#dde3e1');
 }
@@ -171,7 +198,7 @@ function paintTile(ctx, S, t, r, opt = {}) {
   for (const c of g.cities) {
     const pts = c.poly.map(rp);
     ctx.save(); ctx.beginPath(); pathOf(ctx, pts, S); ctx.closePath(); ctx.fillStyle = INK.yard; ctx.fill(); ctx.clip();
-    for (let i = 0; i < 30; i++) { const p = rp([rnd(), rnd()]); ell(ctx, S, p[0], p[1], .03 + rnd() * .06, .015 + rnd() * .03, i % 3 ? INK.yardHi : '#5b3a3a'); }
+    for (let i = 0; i < 30; i++) { const p = rp([rnd(), rnd()]); ell(ctx, S, p[0], p[1], .03 + rnd() * .06, .015 + rnd() * .03, i % 3 ? INK.yardHi : INK.yardLo); }
     ctx.restore();
   }
   // Pystyssä olevat esineet järjestetään y:n mukaan
@@ -217,7 +244,7 @@ function paintTile(ctx, S, t, r, opt = {}) {
   // Kirkko pihoineen ja kiviaitoineen
   if (g.circle) {
     const p = rp(g.circle), rx = .2, ry = .165, cy = p[1] + .03;
-    ell(ctx, S, p[0], cy, rx, ry, '#a9cf6d'); ell(ctx, S, p[0] + .01, cy + .055, .13, .07, '#d9cda3');
+    ell(ctx, S, p[0], cy, rx, ry, INK.lawn); ell(ctx, S, p[0] + .01, cy + .055, .13, .07, '#d9cda3');
     for (let i = 0; i < 26; i++) { const a = i / 26 * TAU, x = p[0] + Math.cos(a) * rx, y = cy + Math.sin(a) * ry; if (roads.some(q => q.some(z => Math.hypot(z[0] - x, z[1] - y) < .06))) continue;
       items.push([y - .02, () => { ell(ctx, S, x + .006, y + .008, .021, .014, INK.shadow); ell(ctx, S, x, y, .021, .016, i % 2 ? INK.stoneLo : '#98a19c'); ell(ctx, S, x - .004, y - .005, .014, .009, INK.stone); }]); }
     items.push([p[1] + .09, () => church(ctx, S, p[0] - .005, p[1] + .105, .265)]);
@@ -280,5 +307,5 @@ function sprite(t, r, size, berry, v = 0) {
   if (!c) { c = document.createElement('canvas'); c.width = c.height = size; paintTile(c.getContext('2d'), size, t, r, { berry, v }); cache.set(k, c); }
   return c;
 }
-window.ART = { land, has, ARMS, armOf, paintTile, sprite, folk, FOLK, INK, spruce, birch, house, aitta, church, barn, ell, poly, clear: () => cache.clear() };
+window.ART = { land, has, ARMS, armOf, paintTile, sprite, folk, FOLK, INK, spruce, birch, cactus, palm, snag, ember, boulder, limb, house, aitta, church, barn, ell, poly, clear: () => cache.clear() };
 })();

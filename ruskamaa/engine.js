@@ -336,9 +336,10 @@ function newState(cfg) {
   return {
     np, farm: !!cfg.farm, hermit: !!cfg.hermit, river: !!cfg.river,
     grid: new Array(SPAN * SPAN), cells: [], nc: 0,
-    score: Array(np).fill(0), left: Array(np).fill(7), herm: Array(np).fill(cfg.hermit ? 1 : 0),
+    score: Array(np).fill(0), left: Array(np).fill(cfg.men || 7), herm: Array(np).fill(cfg.hermit ? 1 : 0),
     hermAt: Array(np).fill(null),
     bag: Array(NT).fill(0), total: 0, turn: 0,
+    lava: cfg.lava ? new Set() : null, smoke: null, // Tulivuori: suljetut ruudut ja savuava ruutu {key, at}
     rv: null, // joen pää: {key, dir}
     fid: 0,
   };
@@ -451,7 +452,7 @@ function frontier(S) {
   const ep = ++EP, out = [];
   for (let i = 0; i < S.nc; i++) {
     const k = S.cells[i].key;
-    for (let e = 0; e < 4; e++) { const q = k + DK[e]; if (!S.grid[q] && slotEp[q] !== ep) { slotEp[q] = ep; slotPat[q] = patternAt(S, q); out.push(q); } }
+    for (let e = 0; e < 4; e++) { const q = k + DK[e]; if (!S.grid[q] && slotEp[q] !== ep && !(S.lava && S.lava.has(q))) { slotEp[q] = ep; slotPat[q] = patternAt(S, q); out.push(q); } }
   }
   return out;
 }
@@ -528,7 +529,7 @@ function analyse(S) {
     if (f.k === F) continue;
     const own = f.ps.length ? f.w.filter(v => v > 0).length : 1;
     const mine = R0 / S.np * own, draws = Math.min(R0, mine + (R0 - mine) * .15);
-    if (!R0) { f.p = 0; f.cl = 0; continue; }
+    if (!R0 || (S.lava && S.lava.size && f.sl.some(q => S.lava.has(q)))) { f.p = 0; f.cl = 0; f.ex = 0; continue; }
     if (f.k >= M) {
       let ex = 0, all = 1; const m = f.sl.length;
       const lam = (P.lam * mine + .1 * (R0 - mine)) / Math.max(1, m * .55);
@@ -665,7 +666,7 @@ function* refine(S, p, moves, opt) {
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 /* Kampanjan haastajat pelaavat omalla tyylillään: tyyli painottaa samaa arviota eri tavoin.
-   st = { w: {city, road, circle, field, hand}, opp: paljonko häiritsee muita, sd: huolimattomuus, no: alueet joihin ei mene, max: linnakkeen koko jota ei vielä sulje } */
+   st = { w: {city, road, circle, field, hand}, opp: paljonko häiritsee muita, sd: huolimattomuus, no: alueet joihin ei mene, max: linnakkeen koko jota ei vielä sulje, quick: into sulkea linnakkeita } */
 function styled(S, t, p, st, rnd) {
   const out = [], w = st.w || {}, g = k => w[k] ?? 1;
   for (const pl of placements(S, t)) {
@@ -678,7 +679,7 @@ function styled(S, t, p, st, rnd) {
       settle(S, cell, ev);
       const ap = appraise(S), a = ap[p]; let v = a.score, opp = 0;
       for (const k of ['city', 'road', 'circle', 'field', 'hand']) v += g(k) * a[k];
-      for (const e of ev) if (e.win.includes(p)) v += e.pts * ((e.k === C ? g('city') : e.k === R ? g('road') : g('circle')) - 1) - (e.k === C && st.max && e.cells.length < st.max ? 7 : 0);
+      for (const e of ev) if (e.win.includes(p)) v += e.pts * ((e.k === C ? g('city') : e.k === R ? g('road') : g('circle')) - 1) - (e.k === C && st.max && e.cells.length < st.max ? 7 : 0) + (e.k === C ? st.quick || 0 : 0);
       for (let q = 0; q < S.np; q++) if (q !== p) opp = Math.max(opp, ap[q].sum);
       out.push({ ...pl, seg: o.seg, h: !!o.h, recall: !!o.recall, v: v - (st.opp || 0) * opp + gauss(rnd) * (st.sd || 0) });
       undo(m1);
@@ -707,7 +708,7 @@ const run = g => { let r; do r = g.next(); while (!r.done); return r.value; };
 /* ---------- Peli ---------- */
 class Game {
   constructor(cfg) {
-    this.cfg = cfg; this.S = newState(cfg); this.log = []; this.drawn = null; this.over = false; this.skipped = []; this.done = []; // done = valmistuneet alueet
+    this.cfg = cfg; this.S = newState(cfg); this.log = []; this.drawn = null; this.over = false; this.skipped = []; this.done = []; this.doused = zero(cfg.np); // done = valmistuneet alueet
     this.rnd = rng(cfg.seed); this.ai = rng(cfg.seed ^ 0x5bd1e995);
     const S = this.S, main = [], riv = [];
     T.forEach((d, t) => {
@@ -756,9 +757,17 @@ class Game {
     this.log.push([m.r, m.x, m.y, m.seg, m.h ? 1 : 0, m.recall ? 1 : 0]);
     for (const e of ev) for (const w of e.win) this.stats[w][KIND[e.k]] += e.pts;
     S.turn = (p + 1) % S.np; J.length = 0;
-    const res = { cell, ev, p, mv: m };
+    const res = { cell, ev, p, mv: m, lava: this.cfg.lava ? this.erupt(cell, p) : null };
     this.draw();
     return res;
+  }
+  /* Tulivuori: ruutu alkaa savuta ja sulkeutuu neljän siirron päästä, ellei siihen ehditä asettaa laattaa */
+  erupt(cell, p) {
+    const S = this.S, n = this.log.length, out = {}; this.lrnd = this.lrnd || rng(this.cfg.seed ^ 0x1a7a);
+    if (S.smoke && S.grid[S.smoke.key]) { this.doused[p]++; out.saved = S.smoke.key; S.smoke = null; }
+    if (S.smoke && n >= S.smoke.at) { S.lava.add(out.hard = S.smoke.key); S.smoke = null; }
+    if (!S.smoke && !this.riverLeft && this.deck.length > 3 && n % 3 === 0) { const f = frontier(S).sort((a, b) => a - b); if (f.length > 5) { S.smoke = { key: out.smoke = f[Math.floor(this.lrnd() * f.length)], at: n + 4 }; } }
+    return out;
   }
   finish() {
     if (this.over) return; this.over = true;
