@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ruskamaa</title>
-<script src="i18n.js?v=18"></script>
+<script src="i18n.js?v=19"></script>
 <style>.kieli body{visibility:hidden}</style>
 <meta name="claude:search" content="Ruskamaa on puhelimella pelattava laatanlaskupeli vihreässä maalaismaisemassa. Pelaaja rakentaa linnakkeita, asfalttiteitä, kirkkoja ja peltoja netissä 2–5 pelaajan kesken tai 1–4 tietokonevastustajaa vastaan neljällä vaikeustasolla. Mukana ovat joki, apostoli ja talonpojat valinnaisina lisäosina sekä opetusmoodi, joka arvioi siirtoja, antaa vihjeitä ja tarjoaa strategiaharjoituksia. Tile-laying strategy board game with a coach.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -97,7 +97,7 @@ p{margin:0}
 .cmp i u{position:absolute;top:0;bottom:0;border-radius:5px}
 .cmp b{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
 .cmp .hd{color:var(--dim);font-size:13px}
-#count{position:fixed;z-index:4;inset:0;display:grid;place-items:center;pointer-events:none;font:800 min(62vw,46vh)/1 "Alegreya Sans",sans-serif;font-variant-numeric:lining-nums tabular-nums;color:#ff2a1f;-webkit-text-stroke:.045em #fff6e2;paint-order:stroke fill;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}
+#count{position:fixed;z-index:4;left:0;right:0;top:calc(var(--hh,70px) + var(--st) + 10px);display:grid;justify-items:center;pointer-events:none;font:800 min(25vw,15vh,150px)/.9 "Alegreya Sans",sans-serif;font-variant-numeric:lining-nums tabular-nums;color:#ff2a1f;-webkit-text-stroke:.045em #fff6e2;paint-order:stroke fill;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}
 #pill{position:fixed;z-index:5;left:50%;transform:translateX(-50%);top:calc(64px + var(--st));background:var(--deep);border-radius:18px;padding:7px 16px;font-weight:700;line-height:1.25;text-align:center;pointer-events:none;width:max-content;max-width:92vw;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 </style>
 <div id="pill" role="status" hidden></div>
@@ -188,8 +188,7 @@ p{margin:0}
 #sayB{display:none;flex:none;width:46px;border-radius:12px;background:rgba(13,47,55,.92);place-items:center}.net~#sayB{display:grid}.tall #hud .net~#sayB{height:52px}
 .how{display:grid;gap:12px}.how>div{display:grid;grid-template-columns:92px 1fr;gap:13px;align-items:center}.how canvas{width:92px;height:92px;border-radius:9px;display:block}.how span{font-size:16.5px;line-height:1.32}.how b{display:block;font-size:19px;color:#fff3d2}
 #howB,#langB{min-height:44px;padding:0 14px;color:var(--dim);font-weight:700;font-size:16px;text-decoration:underline;text-underline-offset:3px}
-.side #count.pieni{top:14px!important}
-#count.pieni{font-size:92px;line-height:1;inset:auto;top:calc(var(--hh,70px) + 14px);left:14px;right:auto;bottom:auto;width:auto;height:auto;transform:none}
+.tall #count{top:12px}
 .seat em{gap:6px}.net .seat em,.tall #seats .seat em{display:flex!important;justify-content:space-between}.seat em span{overflow:hidden;text-overflow:ellipsis;min-width:0}.ck{flex:none;text-decoration:none;font-variant-numeric:tabular-nums lining-nums;color:var(--ochre)}.seat.on .ck{color:#fff}
 .vol{display:grid;grid-template-columns:1fr auto;gap:0 10px;background:#1f5660;border-radius:14px;padding:9px 16px 4px;font-weight:700}.jarvi .vol{background:#1f6285}.aavikko .vol{background:#855026}.tulivuori .vol{background:#5e2f34}.vol output{color:var(--dim)}.vol input{grid-column:1/3;width:100%;height:36px;margin:0;accent-color:var(--berry);cursor:pointer;touch-action:pan-y}
 .links{display:flex;flex-wrap:wrap;justify-content:center;margin:2px auto 0}#moveB,#statB{min-height:44px;padding:0 14px;color:var(--dim);font-weight:700;font-size:16px;text-decoration:underline;text-underline-offset:3px}
@@ -274,14 +273,14 @@ body.jarvi{--lake:#22698d;--deep:#0c3450;--panel:#124663;--line:#2f7295}.jarvi .
 </style>
 <div id="veil" hidden><div id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div></div>
 
-<script src="engine.js?v=18"></script>
-<script src="art.js?v=18"></script>
-<script src="coach.js?v=18"></script>
-<script src="lessons.js?v=18"></script>
-<script src="puzzle.js?v=18"></script>
-<script src="kampanja.js?v=18"></script>
-<script src="kartta.js?v=18"></script>
-<script src="app.js?v=18"></script>
+<script src="engine.js?v=19"></script>
+<script src="art.js?v=19"></script>
+<script src="coach.js?v=19"></script>
+<script src="lessons.js?v=19"></script>
+<script src="puzzle.js?v=19"></script>
+<script src="kampanja.js?v=19"></script>
+<script src="kartta.js?v=19"></script>
+<script src="app.js?v=19"></script>
 <style>
 /* ---------- Leveät näytöt: ohjaimet paneelissa oikealla (tietokone, iPad vaaka, puhelin vaaka) ---------- */
 .side{--sr:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-left,0px);--pw:calc(clamp(270px,34vw,310px) + var(--sr))}

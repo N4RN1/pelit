@@ -390,7 +390,7 @@ function clock() {
   // Aikaa jäljellä 20 %: oma äänimerkki kerran vuorossa, shakkikellossa kerran pelissä
   const wk = net.gid + ':' + (inc ? '' : game.log.length), lim = time * 200; if (phase === 'mine') { if (warn.key === net.gid + ':' + game.log.length && warn.ms > lim && ms <= lim && ms > 0 && warn.done !== wk) { warn.done = wk; snd('varoitus'); navigator.vibrate?.([80, 50, 80]); if (!calm) e.animate([{ transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' }); } warn.key = net.gid + ':' + game.log.length; warn.ms = ms; } else warn.key = '';
   // Viimeiset viisi sekuntia: iso punainen laskuri ja äänimerkki
-  const c = $('count'), last = phase === 'mine' && q > 0 && q <= (fast && time <= 10 ? 3 : 5); c.hidden = !last; c.classList.toggle('pieni', fast && time <= 10);
+  const c = $('count'), last = phase === 'mine' && q > 0 && q <= (fast && time <= 10 ? 3 : 5); c.hidden = !last;
   if (last && q !== tick) { snd(!fast && (tick > 5 || tick < 0) ? 'halytys' : 'kello', .5, q <= 2 ? 1.35 : 1); navigator.vibrate?.(fast ? 30 : tick > 5 ? [120, 60, 120] : 60); c.textContent = q; if (!calm) c.animate([{ transform: 'scale(1.35)', opacity: .5 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)' }); }
   tick = q;
 }
