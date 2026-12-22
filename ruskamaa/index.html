@@ -44,9 +44,14 @@ p{margin:0}
 #seats.many .seat{grid-template-columns:20px 1fr;padding:3px 3px 3px 2px}#seats.many canvas{width:20px;height:24px}#seats.many b{font-size:19px}#seats.many small{letter-spacing:-.4px}#seats.many svg{width:8px;margin-right:1px}.seat small svg{margin-right:2px;vertical-align:-1px}
 .seat em{grid-column:1/3;font:700 13px/1.15 "Alegreya Sans",sans-serif;overflow:hidden;white-space:nowrap;margin-top:1px}.seat.off{opacity:.55}
 #seats.many .seat:nth-last-child(6):first-child svg,#seats.many .seat:nth-last-child(6):first-child~.seat svg{display:none}
+.seat em{display:none}.net .seat em,.tall .seat em{display:block}
+#turnB{position:fixed;left:0;top:0;width:54px;height:54px;border-radius:50%;background:var(--berry);color:#2b1204;display:grid;place-items:center;box-shadow:0 0 0 3px #fff6e2,0 5px 14px rgba(0,0,0,.45);will-change:transform}#turnB:active{background:#ffa552}#turnB::after{content:"";position:absolute;inset:-9px;border-radius:50%}
+#panel{display:none}
 #menuB{flex:none;width:46px;border-radius:12px;background:rgba(13,47,55,.92);display:grid;place-items:center}
 </style>
 <canvas id="board" aria-label="Pelilauta"></canvas>
+<button id="turnB" aria-label="Käännä laattaa" hidden><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 5v6h-6"/></svg></button>
+<div id="panel"></div>
 <div id="hud" hidden>
   <div id="seats"></div>
   <button id="menuB" aria-label="Valikko"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
@@ -100,7 +105,7 @@ p{margin:0}
   <div class="slab" id="play">
     <div id="picks" hidden></div>
     <div id="main">
-      <canvas id="hand" width="228" height="228" role="button" tabindex="0" aria-label="Käännä laattaa"></canvas>
+      <canvas id="hand" width="228" height="228" aria-hidden="true"></canvas>
       <div>
         <div id="sayrow"><div id="say"></div><div id="clock" role="timer" hidden></div></div>
         <div id="acts">
@@ -194,10 +199,50 @@ p{margin:0}
 </style>
 <div id="veil" hidden><div id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div></div>
 
-<script src="engine.js?v=7"></script>
-<script src="art.js?v=7"></script>
-<script src="coach.js?v=7"></script>
-<script src="lessons.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="engine.js?v=8"></script>
+<script src="art.js?v=8"></script>
+<script src="coach.js?v=8"></script>
+<script src="lessons.js?v=8"></script>
+<script src="app.js?v=8"></script>
+<style>
+/* ---------- Leveät näytöt: ohjaimet paneelissa oikealla (tietokone, iPad vaaka, puhelin vaaka) ---------- */
+.side{--sr:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-left,0px);--pw:calc(clamp(270px,34vw,310px) + var(--sr))}
+.side.tall{--pw:calc(clamp(310px,27vw,370px) + var(--sr))}
+.side #hud:not([hidden])~#dock,.side #panel{right:0;left:auto}
+.side:has(#hud:not([hidden])) #panel{display:block;position:fixed;top:0;bottom:0;width:var(--pw);background:var(--panel);box-shadow:-2px 0 0 rgba(255,255,255,.06),-10px 0 26px rgba(0,0,0,.28)}
+.side #dock{left:auto;right:0;width:var(--pw);max-width:none;margin:0;max-height:100%;padding:0 calc(12px + var(--sr)) calc(12px + var(--sb)) 12px;gap:9px}
+.side #dock .slab{background:none;box-shadow:none;padding:0}
+.side #dock #coach{max-height:calc(100vh - 24px);background:var(--deep);padding:10px 12px;border-radius:16px}
+.side.tall #dock #coach{max-height:max(180px,calc(100vh - var(--hh,290px) - 245px))}
+.side #picks{flex-wrap:wrap;overflow:visible;margin:0 0 9px;padding:0}.side #picks button{flex:1 1 46%}
+.side #tools{flex-wrap:wrap}.side #tools button{background:#1b4f59}
+.side #hud{right:var(--pw);max-width:none;margin:0;padding-left:calc(8px + var(--sl))}
+.side #seats{flex:0 1 auto;width:100%;max-width:600px}
+.side #pill{left:calc((100vw - var(--pw))/2);max-width:calc(100vw - var(--pw) - 24px)}
+.side:has(#hud[hidden]) #pill{left:50%;max-width:92vw}
+.side:has(#hud:not([hidden])) #count{right:var(--pw)}
+.tall #hud{left:auto;right:0;width:var(--pw);padding:14px calc(14px + var(--sr)) 0 14px;gap:9px}
+.tall #seats,.tall #seats.many{flex-direction:column;gap:7px}
+.tall #seats .seat,.tall #seats.many .seat{flex:none;max-width:none;width:100%;grid-template-columns:36px 1fr auto auto;column-gap:10px;padding:6px 12px 6px 8px;background:#0d2f37}
+.tall #seats .seat canvas,.tall #seats.many canvas{width:34px;height:39px;grid-row:1;grid-column:1}
+.tall #seats .seat em{grid-column:2;grid-row:1;font-size:18px;margin:0;overflow:hidden;text-overflow:ellipsis}
+.tall #seats .seat small{grid-column:3;grid-row:1;font-size:16px}.tall #seats .seat b,.tall #seats.many b{grid-column:4;grid-row:1;font-size:27px;min-width:1.6em;text-align:right}
+.tall #menuB{height:52px}
+.side #dock #main{grid-template-columns:64px 1fr;gap:9px 12px}.side #hand{width:64px;height:64px}.side #main>div{display:contents}.side #acts{grid-column:1/3;margin:0}
+.side #sayrow{flex-wrap:wrap}.side:not(.tall) #dock{overflow-y:auto;scrollbar-width:none;pointer-events:auto;touch-action:pan-y}
+.tall #dock #main{grid-template-columns:104px 1fr;gap:12px 14px}.tall #hand{width:104px;height:104px}.tall #say{font-size:20px}.tall #clock{font-size:26px}
+.tall #acts{grid-template-columns:58px 1fr}.tall #acts .go,.tall #acts .alt{min-height:54px}
+.side:not(.tall) #pill{top:calc(6px + var(--st))}.tall #pill{top:18px}
+.side:not(.tall) #picks button{min-height:38px;padding:2px 8px}.side:not(.tall) #picks small{display:none}.side:not(.tall) #picks canvas{width:20px;height:23px}
+.side:not(.tall) #picks{margin-bottom:6px}.side:not(.tall) #dock{gap:7px;padding-top:6px;padding-bottom:calc(8px + var(--sb))}.side:not(.tall) #tools button{min-height:40px}.side:not(.tall) #dock #coach{max-height:44vh}
+/* Ikkunat keskelle, kun tilaa on */
+@media (min-width:700px) and (min-height:600px){#veil{align-items:center}#sheet{border-radius:22px;padding:24px 26px;max-height:90%}#sheet h2{font-size:32px}}
+@media (min-width:900px) and (min-height:600px){
+ .wrap{max-width:1040px;columns:2;column-gap:44px;padding-top:6px}.wrap section{break-inside:avoid}#hero{height:clamp(240px,36vh,380px)}#homeBar div{max-width:460px}}
+@media (min-width:600px) and (max-width:899px) and (min-height:600px){.wrap{max-width:640px}.wrap h2{font-size:25px}#dock,#hud{max-width:760px}#hand{width:92px;height:92px}#main{grid-template-columns:92px 1fr}.seat{max-width:170px}.seat em{font-size:15px}}
+@media (max-height:559px){#hero{height:150px}#hero h1{font-size:46px;top:8px}.wrap{max-width:900px;columns:2;column-gap:28px}.wrap section{break-inside:avoid;padding-top:14px}#homeBar{padding-top:6px;padding-bottom:calc(7px + var(--sb))}#homeBar .go,#homeBar .alt{min-height:44px}#sheet{max-height:96%}}
+@media (max-height:559px) and (max-width:559px){.wrap{columns:1}}
+@media (hover:hover){.go:hover{filter:brightness(1.07)}.alt:hover,.mine:hover,.les:hover,#tools button:hover,#picks button:hover{filter:brightness(1.16)}#turnB:hover{filter:brightness(1.08)}#board{cursor:grab}}
+</style>
 </body>
 </html>

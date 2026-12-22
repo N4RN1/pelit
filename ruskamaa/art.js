@@ -265,11 +265,12 @@ function folk(ctx, x, y, h, col, o = {}) {
 
 /* ---------- Välimuisti ---------- */
 const cache = new Map();
+function has(t, r, size, berry, v = 0) { v = ARM0[t] === undefined ? 0 : Math.min(v, ARM0[t].length - 1); return cache.has(t + ':' + r + ':' + size + ':' + (berry ? 1 : 0) + ':' + v); }
 function sprite(t, r, size, berry, v = 0) {
   if (ARM0[t] === undefined) v = 0; else v = Math.min(v, ARM0[t].length - 1);
   const k = t + ':' + r + ':' + size + ':' + (berry ? 1 : 0) + ':' + v; let c = cache.get(k);
   if (!c) { c = document.createElement('canvas'); c.width = c.height = size; paintTile(c.getContext('2d'), size, t, r, { berry, v }); cache.set(k, c); }
   return c;
 }
-window.ART = { ARMS, armOf, paintTile, sprite, folk, FOLK, INK, spruce, birch, house, aitta, church, barn, ell, poly, clear: () => cache.clear() };
+window.ART = { has, ARMS, armOf, paintTile, sprite, folk, FOLK, INK, spruce, birch, house, aitta, church, barn, ell, poly, clear: () => cache.clear() };
 })();
