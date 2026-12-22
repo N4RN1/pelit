@@ -3,7 +3,7 @@
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ENGINE = path.join(__dirname, '../ruskamaa/engine.js');
-const X = require(ENGINE), PUSH = path.join(__dirname, 'push.js'), push = require(PUSH), DAILY = path.join(__dirname, 'paiva.js'), PUZZLE = path.join(__dirname, '../ruskamaa/puzzle.js');
+const X = require(ENGINE), PUSH = path.join(__dirname, 'push.js'), push = require(PUSH), DAILY = path.join(__dirname, 'paiva.js'), PUZZLE = path.join(__dirname, '../ruskamaa/puzzle.js'), I18N = path.join(__dirname, '../ruskamaa/i18n.js');
 const PORT = +process.env.PORT || 8080, DATA = path.join(process.env.STATE_DIRECTORY || process.env.DATA || '/tmp', 'ruskamaa.json'), KEYS = path.join(path.dirname(DATA), 'push-avain.json');
 const CONTACT = process.env.CONTACT || 'https://62-83-194-227.sslip.io/';
 const TIMES = [0, 30, 60, 120, 180, 300, 600, 3600, 10800, 43200, 86400, 172800, 259200, 604800, ...(process.env.TEST_TIME ? [+process.env.TEST_TIME] : [])];
@@ -20,7 +20,7 @@ const hash = t => crypto.createHash('sha256').update(t).digest('hex');
 let saveT = null;
 function saveNow() {
   clearTimeout(saveT); saveT = null;
-  const out = [...rooms.values()].map(r => ({ code: r.code, cfg: r.cfg, seed: r.seed, gid: r.gid, log: r.game ? r.game.log : null, used: r.used, turnAt: r.turnAt, warned: r.warned, players: r.players.map(p => ({ name: p.name, key: p.key, bot: p.bot, lv: p.lv, sub: p.sub, left: p.left, host: p.host, push: p.push || null, miss: p.miss || 0 })) }));
+  const out = [...rooms.values()].map(r => ({ code: r.code, cfg: r.cfg, seed: r.seed, gid: r.gid, log: r.game ? r.game.log : null, used: r.used, turnAt: r.turnAt, warned: r.warned, players: r.players.map(p => ({ name: p.name, key: p.key, bot: p.bot, lv: p.lv, sub: p.sub, left: p.left, host: p.host, push: p.push || null, kieli: p.kieli, miss: p.miss || 0 })) }));
   try { fs.writeFileSync(DATA + '.uusi', JSON.stringify(out), { mode: 0o600 }); fs.renameSync(DATA + '.uusi', DATA); } catch (e) { console.error('tallennus:', e.message); }
 }
 const save = () => { saveT = saveT || setTimeout(saveNow, 1000); };
@@ -67,9 +67,13 @@ function apply(r, m, auto) {
   cast(r, 'siirto', { gid: r.gid, i, m: r.game.log[i], d: r.game.hist[i + 1], auto, jaa: leftOf(r) }); save(); bots(r); turnNote(r);
 }
 /* Ilmoitukset menevät niille, joilla peli ei ole juuri nyt näkyvissä */
+const { make, LANGS } = require(I18N), sanat = {};
+function kieli(l) { // ilmoitukset pelaajan kielellä
+  if (!l || l === 'fi' || !LANGS[l]) return s => s; try { return sanat[l] = sanat[l] || make(JSON.parse(fs.readFileSync(path.join(__dirname, '../ruskamaa/kieli', l + '.json'), 'utf8'))); } catch { return s => s; }
+}
 function note(r, p, title, body, ttl) {
   if (!p || p.bot || p.left || !p.push || (online(p) && !p.hidden)) return;
-  const sub = p.push; push.push(keys, CONTACT, sub, { title, body, code: r.code }, ttl, 'ruskamaa-' + r.code).then(ok => { if (!ok && p.push === sub) { p.push = null; save(); } }, e => console.error('push:', e.message));
+  const sub = p.push, tr = kieli(p.kieli); push.push(keys, CONTACT, sub, { title: tr(title), body: tr(body), code: r.code }, ttl, 'ruskamaa-' + r.code).then(ok => { if (!ok && p.push === sub) { p.push = null; save(); } }, e => console.error('push:', e.message));
 }
 const dur = s => s >= 86400 ? `${Math.round(s / 86400)} vrk` : s >= 3600 ? `${Math.round(s / 3600)} t` : s >= 60 ? `${Math.round(s / 60)} min` : `${Math.round(s)} s`;
 const others = (r, p) => r.players.filter(q => q !== p).map(q => q.name).join(', ');
@@ -122,7 +126,7 @@ const act = {
   palaa(r, p) { if (p.sub) { p.sub = false; p.miss = 0; r.think++; if (r.game && r.players[r.game.S.turn] === p) r.turnAt = Date.now(); castRoom(r); } },
   viesti(r, p, d) { const n = Date.now(); if (!r.game || !Number.isInteger(d.v) || d.v < 0 || d.v > 9 || n - (p.said || 0) < 2000) return; p.said = n; cast(r, 'viesti', { p: r.players.indexOf(p), v: d.v }); },
   nakyvissa(r, p, d) { p.hidden = !d.v; },
-  ilmoitus(r, p, d) { if (d.sub && !push.check(d.sub)) fail('Ilmoitukset eivät toimi tällä selaimella'); p.push = push.check(d.sub); },
+  ilmoitus(r, p, d) { if (d.sub && !push.check(d.sub)) fail('Ilmoitukset eivät toimi tällä selaimella'); p.push = push.check(d.sub); p.kieli = LANGS[d.kieli] ? d.kieli : 'fi'; },
   uusi(r, p) { host(r, p); if (!r.game || !r.game.over) fail('Peli on vielä kesken'); r.game = null; r.think++; r.players = r.players.filter(q => !q.left); r.players.push(r.players.shift()); r.players.forEach(q => q.sub = false); sync(r); },
   poistu(r, p) {
     const s = p.res; p.res = null; if (s) s.end();
@@ -197,7 +201,7 @@ setInterval(() => {
   });
 }, 30e3).unref();
 // Kun GitHubista tulee uusi versio, tallenna ja sammu: systemd käynnistää uuden koodin
-const ver = () => [__filename, ENGINE, PUSH, DAILY, PUZZLE].map(f => { try { return hash(fs.readFileSync(f)); } catch { return ''; } }).join(); const v0 = ver();
+const ver = () => [__filename, ENGINE, PUSH, DAILY, PUZZLE, I18N].map(f => { try { return hash(fs.readFileSync(f)); } catch { return ''; } }).join(); const v0 = ver();
 setInterval(clock, 500).unref();
 setInterval(() => { const v = ver(); if (v !== v0 && !v.split(',').includes('')) quit(); }, 20e3).unref();
 function quit() { saveNow(); process.exit(0); }

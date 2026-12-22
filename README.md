@@ -3,11 +3,13 @@
 Aarnin pelit. Palvelin hakee tämän repon muutaman minuutin välein.
 
 - `ruskamaa/` – laatanlaskupeli: yksin tietokonetta vastaan tai netissä 2–5 pelaajaa
-  - `kampanja.js` – kampanjan maat, haastajat, pelityylit ja tavoitteet; `kartta.js` – kasvot ja kartat
-  - `puzzle.js` – puzzlejen tarkka ratkaisija ja generaattori; `puzzlet.json` – 450 valmista puzzlea
+  - `kampanja.js` – Kulkijan polun maat, haastajat, pelityylit ja tavoitteet; `kartta.js` – kasvot ja kartat
+  - `i18n.js` ja `kieli/` – kielet (suomi, englanti, kiina, hindi, espanja, ranska); suomi on lähdekieli
+  - `aanet/` – äänet, jotka `tyokalut/aanet.py` laskee
+  - `puzzle.js` – pulmien tarkka ratkaisija ja generaattori; `puzzlet.json` – 450 valmista pulmaa
 - `impostori/` – seurapeli
 - `palvelin/server.js` – nettipelien palvelin (Node, ei riippuvuuksia), osoitteissa `/api/*`
-- `palvelin/paiva.js` – laskee joka päivälle uuden päivän puzzlen (`/api/ruskamaa/paiva`)
+- `palvelin/paiva.js` – laskee joka päivälle uuden päivän pulman (`/api/ruskamaa/paiva`)
 - `palvelin/push.js` – vuoroilmoitukset (Web Push)
 - `palvelin/asenna.sh` – palvelimen kertaluonteinen asennus
 

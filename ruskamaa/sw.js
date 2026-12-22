@@ -3,7 +3,7 @@ self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch {}
-  e.waitUntil(self.registration.showNotification(d.title || 'Ruskamaa', { body: d.body || 'Pelissä tapahtui jotain', tag: 'peli-' + (d.code || ''), renotify: true, icon: 'kuvake-192.png', data: { code: d.code } }));
+  e.waitUntil(self.registration.showNotification(d.title || 'Ruskamaa', { body: d.body || 'Ruskamaa', tag: 'peli-' + (d.code || ''), renotify: true, icon: 'kuvake-192.png', data: { code: d.code } }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close(); const code = (e.notification.data || {}).code;

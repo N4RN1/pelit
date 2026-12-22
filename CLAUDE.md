@@ -1,0 +1,19 @@
+# Aarnin pelit – ohjeet Claudelle
+
+Säännöt koskevat koko palvelinprojektia (palvelin, etusivu, Impostori, Ruskamaa).
+
+## Aliagentit
+- Sonnet-aliagentteja saa käyttää kysymättä, enintään kolmea.
+- Vain yksinkertaisiin tehtäviin, joista Sonnet selviää, ja vain kun se säästää usagea (esim. käännökset). Muuten ei yhtään.
+
+## Julkaisu
+- Push main-haaraan riittää: palvelin hakee muutokset noin 3 minuutin välein. Tarkista `tila.json`-tiedoston `versio`.
+- Nosta `?v=N` tiedostossa `ruskamaa/index.html` aina, kun Ruskamaan tiedostot muuttuvat.
+- Älä laita repoon salaisuuksia. Repo on julkinen.
+
+## Ruskamaa
+- Tekstit kirjoitetaan koodiin suomeksi. Lisää jokaiselle uudelle tekstille käännös kaikkiin tiedostoihin `ruskamaa/kieli/*.json`. Nimi Ruskamaa ei käänny.
+- Tilojen nimet: Pelaa, Kulkijan polku, Pulmat.
+- Kulkijan polulla käytetään vain aitoja laattoja (`aito: true`). Säännöt seuraavat alkuperäistä lautapeliä: siirrolla vapautuva kulkija on käytettävissä vasta seuraavalla omalla vuorolla.
+- Uudet laatat lisätään `DEF`-listan loppuun, jotta tallennetut pelit ja pulmat toistuvat samoina.
+- Äänet tehdään tiedostossa `tyokalut/aanet.py` ja soitetaan funktiolla `snd('nimi', kohta)`. Ei valmiita äänitteitä.

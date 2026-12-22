@@ -97,7 +97,7 @@ const LANDS = [{
 // Tähdet bitteinä: 1 = voitto, 2 ja 4 = lisätavoitteet
 const starsOf = (foe, g) => (g.over && lead(g) > 0 ? 1 : 0) | (foe.goals[0].f(g) ? 2 : 0) | (foe.goals[1].f(g) ? 4 : 0);
 const countStars = b => (b & 1) + (b >> 1 & 1) + (b >> 2 & 1);
-const config = (foe, seed) => ({ np: 2, short: false, aito: false, v: 2, river: false, ...(foe.cfg.lava ? { river: true } : {}), ...foe.cfg, seed });
+const config = (foe, seed) => ({ np: 2, short: false, aito: true, v: 2, river: false, ...(foe.cfg.lava ? { river: true } : {}), ...foe.cfg, seed });
 const landOf = id => LANDS.find(l => l.foes.some(f => f.id === id));
 root.KAMPANJA = { LANDS, landOf, starsOf, countStars, config, foe: id => LANDS.flatMap(l => l.foes).find(f => f.id === id) };
 if (typeof module !== 'undefined') module.exports = root.KAMPANJA;
