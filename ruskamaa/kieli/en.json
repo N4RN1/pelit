@@ -770,4 +770,12 @@
 "savuavat ruudut":"smoking squares",
 "{0} t":"{0} h",
 "{0} s":"{0} s",
-"Taustaäänet":"Ambience"}
+"Taustaäänet":"Ambience",
+"5 sekuntia":"5 seconds",
+"10 sekuntia":"10 seconds",
+"20 sekuntia":"20 seconds",
+"3 min + 2 s siirrosta":"3 min + 2 s per move",
+"3 s + 2 s siirrosta":"3 s + 2 s per move",
+"Shakkikello":"Chess clock",
+"Aika":"Time",
+"Jokaisella on oma kello, joka käy vain omalla vuorolla.":"Everyone has their own clock, which runs only on their turn."}

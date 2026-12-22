@@ -6,7 +6,8 @@ const ENGINE = path.join(__dirname, '../ruskamaa/engine.js');
 const X = require(ENGINE), PUSH = path.join(__dirname, 'push.js'), push = require(PUSH), DAILY = path.join(__dirname, 'paiva.js'), PUZZLE = path.join(__dirname, '../ruskamaa/puzzle.js'), I18N = path.join(__dirname, '../ruskamaa/i18n.js');
 const PORT = +process.env.PORT || 8080, DATA = path.join(process.env.STATE_DIRECTORY || process.env.DATA || '/tmp', 'ruskamaa.json'), KEYS = path.join(path.dirname(DATA), 'push-avain.json');
 const CONTACT = process.env.CONTACT || 'https://62-83-194-227.sslip.io/';
-const TIMES = [0, 30, 60, 120, 180, 300, 600, 3600, 10800, 43200, 86400, 172800, 259200, 604800, ...(process.env.TEST_TIME ? [+process.env.TEST_TIME] : [])];
+const TIMES = [0, 5, 10, 20, 30, 60, 120, 180, 300, 600, 3600, 10800, 43200, 86400, 172800, 259200, 604800, ...(process.env.TEST_TIME ? [+process.env.TEST_TIME] : [])];
+const BANK = { '180+2': [180, 2], '3+2': [3, 2] }; // shakkikello: oma aika ja lisä joka siirrosta
 const MAXP = 5, MAXROOMS = 200, MIN = 60e3, DAY = 864e5;
 const OFFLINE_BOT = +process.env.OFFLINE_BOT || 120e3, SLOW_BOT = +process.env.SLOW_BOT || 120e3, BOT_MS = +process.env.BOT_MS || 700;
 const BOTS = ['Vilja', 'Otso', 'Hilla', 'Tuisku', 'Kuura'], ABC = 'BCDFGHJKLMNPRSTVWXYZ';
@@ -20,7 +21,7 @@ const hash = t => crypto.createHash('sha256').update(t).digest('hex');
 let saveT = null;
 function saveNow() {
   clearTimeout(saveT); saveT = null;
-  const out = [...rooms.values()].map(r => ({ code: r.code, cfg: r.cfg, seed: r.seed, gid: r.gid, log: r.game ? r.game.log : null, used: r.used, turnAt: r.turnAt, warned: r.warned, players: r.players.map(p => ({ name: p.name, key: p.key, bot: p.bot, lv: p.lv, sub: p.sub, left: p.left, host: p.host, push: p.push || null, kieli: p.kieli, miss: p.miss || 0 })) }));
+  const out = [...rooms.values()].map(r => ({ code: r.code, cfg: r.cfg, seed: r.seed, gid: r.gid, log: r.game ? r.game.log : null, used: r.used, turnAt: r.turnAt, warned: r.warned, players: r.players.map(p => ({ name: p.name, key: p.key, bot: p.bot, lv: p.lv, sub: p.sub, left: p.left, host: p.host, push: p.push || null, kieli: p.kieli, miss: p.miss || 0, clock: p.clock })) }));
   try { fs.writeFileSync(DATA + '.uusi', JSON.stringify(out), { mode: 0o600 }); fs.renameSync(DATA + '.uusi', DATA); } catch (e) { console.error('tallennus:', e.message); }
 }
 const save = () => { saveT = saveT || setTimeout(saveNow, 1000); };
@@ -39,10 +40,17 @@ const gameCfg = r => ({ ...r.cfg, np: r.players.length, seed: r.seed });
 
 /* ---------- Huoneet ---------- */
 const online = p => !!p.res;
-const pub = r => ({ ver: 5, code: r.code, gid: r.gid, started: !!r.game, cfg: r.cfg, players: r.players.map(p => ({ name: p.name, bot: p.bot, lv: p.lv, sub: p.sub, left: p.left, host: p.host, on: p.bot || online(p) })), jaa: leftOf(r) });
+const pub = r => ({ ver: 5, code: r.code, gid: r.gid, started: !!r.game, cfg: r.cfg, players: r.players.map(p => ({ name: p.name, bot: p.bot, lv: p.lv, sub: p.sub, left: p.left, host: p.host, on: p.bot || online(p) })), jaa: leftOf(r), k: clocks(r) });
 const robot = p => p.bot || p.sub || p.left;
-function deadline(r) { const g = r.game; if (!r.cfg.time || !g || g.over || robot(r.players[g.S.turn])) return 0; return Math.max(r.turnAt + r.cfg.time * 1000 + 2000, r.grace || 0); }
-function leftOf(r) { const d = deadline(r); return d ? Math.max(0, d - Date.now()) : null; }
+const quick = r => !!r.cfg.time && (!!r.cfg.inc || r.cfg.time <= 20), slack = r => quick(r) ? 700 : 2000; // verkon viive ei vie aikaa
+const setTime = (cfg, v) => { if (BANK[v]) [cfg.time, cfg.inc] = BANK[v]; else if (TIMES.includes(v)) { cfg.time = v; cfg.inc = 0; } else return false; return true; };
+const span = r => r.cfg.inc ? r.players[r.game.S.turn].clock ?? r.cfg.time * 1000 : r.cfg.time * 1000;
+function deadline(r) { const g = r.game; if (!r.cfg.time || !g || g.over || robot(r.players[g.S.turn])) return 0; return Math.max(r.turnAt + span(r) + slack(r), r.grace || 0); }
+function leftOf(r) { const d = deadline(r); return d ? Math.max(0, d - Date.now() - (quick(r) ? slack(r) : 0)) : null; }
+const clocks = r => r.cfg.inc && r.game ? r.players.map(p => p.clock ?? r.cfg.time * 1000) : undefined;
+function useClock(r, auto) { // siirron tehneen kello: käytetty aika pois, lisä päälle
+  const p = r.players[r.game.S.turn]; if (!r.cfg.inc || robot(p)) return; const all = p.clock ?? r.cfg.time * 1000; p.clock = (auto ? 0 : Math.max(0, all - Math.max(0, Date.now() - r.turnAt - 300))) + r.cfg.inc * 1000;
+}
 const send = (p, ev, d) => { if (p.res) p.res.write(`event: ${ev}\ndata: ${JSON.stringify(d)}\n\n`); };
 const cast = (r, ev, d) => r.players.forEach(p => send(p, ev, d));
 const castRoom = r => cast(r, 'huone', pub(r));
@@ -63,8 +71,8 @@ function legalMove(g, m) {
   X.undo(j); return ok;
 }
 function apply(r, m, auto) {
-  const i = r.game.log.length; r.game.play(m); r.turnAt = r.used = Date.now(); r.grace = 0; r.warned = false;
-  cast(r, 'siirto', { gid: r.gid, i, m: r.game.log[i], d: r.game.hist[i + 1], auto, jaa: leftOf(r) }); save(); bots(r); turnNote(r);
+  const i = r.game.log.length; useClock(r, auto); r.game.play(m); r.turnAt = r.used = Date.now(); r.grace = 0; r.warned = false;
+  cast(r, 'siirto', { gid: r.gid, i, m: r.game.log[i], d: r.game.hist[i + 1], auto, jaa: leftOf(r), k: clocks(r) }); save(); bots(r); turnNote(r);
 }
 /* Ilmoitukset menevät niille, joilla peli ei ole juuri nyt näkyvissä */
 const { make, LANGS } = require(I18N), sanat = {};
@@ -79,7 +87,7 @@ const dur = s => s >= 86400 ? `${Math.round(s / 86400)} vrk` : s >= 3600 ? `${Ma
 const others = (r, p) => r.players.filter(q => q !== p).map(q => q.name).join(', ');
 function turnNote(r) {
   const g = r.game; if (g.over) { const mx = Math.max(...g.S.score), w = r.players.filter((p, i) => g.S.score[i] === mx).map(p => p.name).join(' ja '); r.players.forEach((p, i) => note(r, p, 'Peli päättyi', `Voittaja: ${w}. Sinulla ${g.S.score[i]} p.`, 604800)); return; }
-  const p = r.players[g.S.turn]; if (robot(p)) return;
+  const p = r.players[g.S.turn]; if (robot(p) || quick(r)) return;
   note(r, p, 'Sinun vuorosi', `Pelissä: ${others(r, p)}.${r.cfg.time ? ` Aikaa ${dur(r.cfg.time)}.` : ''}`, r.cfg.time || 604800);
 }
 function clock() { // ajan loputtua tietokone tekee yhden siirron pelaajan puolesta
@@ -87,10 +95,10 @@ function clock() { // ajan loputtua tietokone tekee yhden siirron pelaajan puole
   rooms.forEach(r => {
     const d = deadline(r); if (!d) return; const g = r.game, p = r.players[g.S.turn], T0 = r.cfg.time * 1000;
     if (n < d) { if (T0 >= 3600e3 && !r.warned && d - n < Math.min(T0 * .25, 3 * 3600e3)) { r.warned = true; note(r, p, 'Aikasi on loppumassa', `Siirrä ennen kuin ${dur((d - n) / 1000)} kuluu, muuten tietokone siirtää puolestasi.`, (d - n) / 1000); save(); } return; }
-    p.miss = (p.miss || 0) + 1; const out = p.miss >= 2;
+    p.miss = (p.miss || 0) + 1; const out = p.miss >= (quick(r) ? 4 : 2);
     const mv = X.run(X.think(g.S, g.drawn, g.S.turn, 1, Math.random));
     if (out) { p.sub = true; castRoom(r); }
-    note(r, p, 'Aikasi loppui', out ? 'Tietokone pelaa nyt puolestasi. Avaa peli, niin pääset takaisin.' : 'Tietokone teki siirron puolestasi.', 86400);
+    if (out || !quick(r)) note(r, p, 'Aikasi loppui', out ? 'Tietokone pelaa nyt puolestasi. Avaa peli, niin pääset takaisin.' : 'Tietokone teki siirron puolestasi.', 86400);
     apply(r, mv, 1);
   });
 }
@@ -107,11 +115,11 @@ async function bots(r) { // tietokone pelaa, jos vuorossa on tietokone tai poist
 }
 
 const act = {
-  asetus(r, p, d) { host(r, p); if (d.k === 'time') { if (!TIMES.includes(d.v)) fail('Tuntematon aika'); r.cfg.time = d.v; return castRoom(r); } if (!['river', 'hermit', 'farm', 'short', 'aito'].includes(d.k)) fail('Tuntematon asetus'); r.cfg[d.k] = !!d.v; castRoom(r); },
+  asetus(r, p, d) { host(r, p); if (d.k === 'time') { if (!setTime(r.cfg, d.v)) fail('Tuntematon aika'); return castRoom(r); } if (!['river', 'hermit', 'farm', 'short', 'aito'].includes(d.k)) fail('Tuntematon asetus'); r.cfg[d.k] = !!d.v; castRoom(r); },
   botti(r, p) { host(r, p); if (r.players.length >= MAXP) fail('Peli on täynnä'); const n = BOTS.find(b => !r.players.some(q => q.name === b)); r.players.push({ name: n, key: '', bot: true, lv: 1, sub: false, left: false, host: false, res: null, seen: 0 }); castRoom(r); },
   taso(r, p, d) { host(r, p); const b = r.players[d.i]; if (b && b.bot) b.lv = (b.lv + 1) % 4; castRoom(r); },
   poista(r, p, d) { host(r, p); const b = r.players[d.i]; if (!b || b === p || b.name !== d.name) return; r.players.splice(d.i, 1); send(b, 'loppu', { m: 'Sinut poistettiin pelistä' }); if (b.res) b.res.end(); sync(r); },
-  aloita(r, p) { host(r, p); if (r.players.length < 2) fail('Tarvitaan vähintään kaksi pelaajaa'); r.cfg.v = 2; r.seed = crypto.randomInt(2 ** 32); r.gid++; r.game = new X.Game(gameCfg(r)); r.turnAt = Date.now(); r.grace = 0; r.warned = false; r.players.forEach(q => q.miss = 0); sync(r); bots(r); turnNote(r); },
+  aloita(r, p) { host(r, p); if (r.players.length < 2) fail('Tarvitaan vähintään kaksi pelaajaa'); r.cfg.v = 2; r.seed = crypto.randomInt(2 ** 32); r.gid++; r.game = new X.Game(gameCfg(r)); r.turnAt = Date.now(); r.grace = 0; r.warned = false; r.players.forEach(q => { q.miss = 0; q.clock = r.cfg.time * 1000; }); sync(r); bots(r); turnNote(r); },
   siirto(r, p, d) {
     const g = r.game; if (!g || g.over || d.gid !== r.gid) fail('Peli on jo päättynyt');
     if (d.i !== g.log.length || r.players[g.S.turn] !== p) fail('Ei ole sinun vuorosi');
@@ -123,7 +131,7 @@ const act = {
     const need = online(q) ? SLOW_BOT - (Date.now() - r.turnAt) : OFFLINE_BOT - (Date.now() - Math.max(q.seen, r.turnAt));
     if (need > 0) fail(`Odotetaan vielä ${Math.ceil(need / 1000)} s`); q.sub = true; castRoom(r); bots(r);
   },
-  palaa(r, p) { if (p.sub) { p.sub = false; p.miss = 0; r.think++; if (r.game && r.players[r.game.S.turn] === p) r.turnAt = Date.now(); castRoom(r); } },
+  palaa(r, p) { if (p.sub) { p.sub = false; p.miss = 0; if (r.cfg.inc) p.clock = Math.max(p.clock || 0, 5000); r.think++; if (r.game && r.players[r.game.S.turn] === p) r.turnAt = Date.now(); castRoom(r); } },
   viesti(r, p, d) { const n = Date.now(); if (!r.game || !Number.isInteger(d.v) || d.v < 0 || d.v > 9 || n - (p.said || 0) < 2000) return; p.said = n; cast(r, 'viesti', { p: r.players.indexOf(p), v: d.v }); },
   nakyvissa(r, p, d) { p.hidden = !d.v; },
   ilmoitus(r, p, d) { if (d.sub && !push.check(d.sub)) fail('Ilmoitukset eivät toimi tällä selaimella'); p.push = push.check(d.sub); p.kieli = LANGS[d.kieli] ? d.kieli : 'fi'; },
@@ -156,7 +164,7 @@ const srv = http.createServer(async (q, s) => {
       s.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store, no-transform', 'x-accel-buffering': 'no' });
       if (!p) { s.write(`event: loppu\ndata: ${JSON.stringify({ m: 'Peliä ei enää ole' })}\n\n`); return s.end(); }
       if (p.res) { send(p, 'korvattu', {}); p.res.end(); } p.res = s; p.hidden = u.searchParams.has('h'); r.used = Date.now();
-      if (p.sub && !p.hidden) { p.sub = false; p.miss = 0; r.think++; if (r.game && r.players[r.game.S.turn] === p) r.turnAt = Date.now(); }
+      if (p.sub && !p.hidden) { p.sub = false; p.miss = 0; if (r.cfg.inc) p.clock = Math.max(p.clock || 0, 5000); r.think++; if (r.game && r.players[r.game.S.turn] === p) r.turnAt = Date.now(); }
       s.on('close', () => { if (p.res === s) { p.res = null; p.seen = Date.now(); castRoom(r); } }); s.on('error', () => {});
       send(p, 'tila', full(r, p)); castRoom(r); bots(r); return;
     }
@@ -202,7 +210,7 @@ setInterval(() => {
 }, 30e3).unref();
 // Kun GitHubista tulee uusi versio, tallenna ja sammu: systemd käynnistää uuden koodin
 const ver = () => [__filename, ENGINE, PUSH, DAILY, PUZZLE, I18N].map(f => { try { return hash(fs.readFileSync(f)); } catch { return ''; } }).join(); const v0 = ver();
-setInterval(clock, 500).unref();
+setInterval(clock, 150).unref();
 setInterval(() => { const v = ver(); if (v !== v0 && !v.split(',').includes('')) quit(); }, 20e3).unref();
 function quit() { saveNow(); process.exit(0); }
 process.on('SIGTERM', quit); process.on('SIGINT', quit);

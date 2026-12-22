@@ -770,4 +770,12 @@
 "savuavat ruudut":"धुआँ छोड़ते खाने",
 "{0} t":"{0} घंटे",
 "{0} s":"{0} सेकंड",
-"Taustaäänet":"पृष्ठभूमि की आवाज़ें"}
+"Taustaäänet":"पृष्ठभूमि की आवाज़ें",
+"5 sekuntia":"5 सेकंड",
+"10 sekuntia":"10 सेकंड",
+"20 sekuntia":"20 सेकंड",
+"3 min + 2 s siirrosta":"3 मिनट + हर चाल पर 2 सेकंड",
+"3 s + 2 s siirrosta":"3 सेकंड + हर चाल पर 2 सेकंड",
+"Shakkikello":"शतरंज घड़ी",
+"Aika":"समय",
+"Jokaisella on oma kello, joka käy vain omalla vuorolla.":"हर खिलाड़ी की अपनी घड़ी है, जो सिर्फ़ उसकी बारी में चलती है।"}

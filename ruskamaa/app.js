@@ -220,7 +220,7 @@ function enter() {
 }
 function hud() {
   const s = S(), sc = game.over && game.before && !game.shown ? game.before : s.score;
-  const fresh = put($('seats'), sc.map((v, p) => `<button class="seat${p === s.turn && !game.over ? ' on' : ''}" data-p="${p}" aria-label="${NAMES[p]}: ${v} pistettä, ${s.left[p]} kulkijaa jäljellä"><canvas width="78" height="90"></canvas><b>${v}</b><small>${s.left[p]}${s.hermit && s.herm[p] ? ' + A' : ''} kädessä</small><em>${NAMES[p]}</em></button>`).join(''));
+  const fresh = put($('seats'), sc.map((v, p) => `<button class="seat${p === s.turn && !game.over ? ' on' : ''}" data-p="${p}" aria-label="${NAMES[p]}: ${v} pistettä, ${s.left[p]} kulkijaa jäljellä"><canvas width="78" height="90"></canvas><b>${v}</b><small>${s.left[p]}${s.hermit && s.herm[p] ? ' + A' : ''} kädessä</small><em><span>${NAMES[p]}</span>${net && net.room.cfg.inc ? '<u class="ck"></u>' : ''}</em></button>`).join(''));
   $('seats').classList.toggle('net', !!net); $('seats').classList.toggle('camp', !!game.camp); if (net) $('seats').querySelectorAll('.seat').forEach((e, p) => e.classList.toggle('off', !net.room.players[p].on || net.room.players[p].sub || net.room.players[p].left));
   if (fresh) $('seats').querySelectorAll('canvas').forEach((c, p) => ART.folk(c.getContext('2d'), 39, 44, 74, p, { flat: 1 }));
   $('seats').classList.toggle('many', s.np > 3); document.body.style.setProperty('--hh', $('hud').offsetHeight + 'px');
@@ -351,7 +351,7 @@ $('ok').onclick = () => { if (phase === 'mine' && V.sel) commit({ t: V.sel.t, r:
 /* Siirto laudalle animaatioineen */
 async function play(mv, id) {
   const p = S().turn, far = p !== me; V.look = null; if (!far) V.last = [];
-  const r = game.play(mv), now = performance.now(), q = opt.fast ? .6 : 1; V.S = S();
+  const r = game.play(mv), now = performance.now(), q = bullet() ? .15 : opt.fast ? .6 : 1; V.S = S();
   V.last = [...(V.last || []).filter(l => l.p !== p), { cell: r.cell, p }];
   if (far) { anims.push({ tile: r.cell, t0: now, d: 260 }); show(mv.x, mv.y); }
   if (r.cell.pc) anims.push({ pop: r.cell, t0: now + (far ? 260 : 0), d: 220 });
@@ -364,7 +364,7 @@ async function play(mv, id) {
   for (const e of r.ev) {
     if (!e.win.length) { anims.push({ f: e.f, t0: performance.now(), d: 600 }); continue; }
     n++; const c = V.S.grid[e.cells[Math.floor(e.cells.length / 2)]] || r.cell, t0 = performance.now();
-    anims.push({ f: e.f, t0, d: 1000 * q }); e.win.forEach((w, i) => anims.push({ text: '+' + e.pts, x: c.x + .5 + i * .7, y: c.y + .4, col: w === 3 ? '#cfcbe6' : FOLKS[w].hi, t0, d: 1300 * q }));
+    anims.push({ f: e.f, t0, d: 1000 * Math.max(q, .6) }); e.win.forEach((w, i) => anims.push({ text: '+' + e.pts, x: c.x + .5 + i * .7, y: c.y + .4, col: w === 3 ? '#cfcbe6' : FOLKS[w].hi, t0, d: 1300 * Math.max(q, .6) }));
     { const mine = e.win.includes(me); snd(e.pts >= 10 ? 'pisteet3' : e.pts >= 4 ? 'pisteet2' : 'pisteet1', toS(c.x + .5, c.y)[0] / W, mine ? 1 : .45); } hud(); await wait(560 * q); if (id !== run) return;
   }
   if (n) await wait(360 * q); else if (far) await wait(180 * q);
@@ -381,16 +381,20 @@ function thinkAhead() { const id = run, g = copy(0), b = brain = { g, res: null 
 /* Vuorokello */
 const left = ms => { const q = Math.max(0, Math.ceil(ms / 1000)); return q >= 86400 ? `${Math.floor(q / 86400)} vrk ${Math.floor(q % 86400 / 3600)} t` : q >= 3600 ? `${Math.floor(q / 3600)} t ${Math.floor(q % 3600 / 60)} min` : `${Math.floor(q / 60)}:${String(q % 60).padStart(2, '0')}`; };
 let tick = -1;
+const bullet = () => !!(net && net.room && net.room.cfg.time && (net.room.cfg.inc || net.room.cfg.time <= 20)); // nopea peli: lyhyet animaatiot, kymmenykset, valinta lähtee itse
 function clock() {
+  const ks = net && game && net.room.cfg.inc && net.clk; if (ks) $('seats').querySelectorAll('.ck').forEach((e, p) => { const run2 = p === S().turn && net.dl && !game.over; e.textContent = left(run2 ? net.dl - Date.now() : ks[p]); });
   const e = $('clock'), on = net && game && !game.over && net.dl && !$('play').hidden; e.hidden = !on; if (!on) { $('count').hidden = true; tick = -1; return; }
-  const ms = net.dl - Date.now(), q = Math.ceil(ms / 1000), low = ms < Math.min(15000, net.room.cfg.time * 300); e.textContent = left(ms); e.className = low ? 'low' : '';
+  const ms = net.dl - Date.now(), q = Math.ceil(ms / 1000), { time, inc } = net.room.cfg, fast = bullet(), low = ms < (inc ? Math.min(10000, time * 1000) : Math.min(15000, time * 300)); e.textContent = fast && ms < 10000 ? (Math.max(0, ms) / 1000).toFixed(1).replace('.', LANG === 'en' || LANG === 'zh' || LANG === 'hi' ? '.' : ',') : left(ms);
+  if (fast && ms <= 0 && phase === 'mine' && V.sel) $('ok').click(); // valittu paikka ehtii vielä mukaan e.className = low ? 'low' : '';
   // Viimeiset viisi sekuntia: iso punainen laskuri ja äänimerkki
-  const c = $('count'), last = phase === 'mine' && q > 0 && q <= 5; c.hidden = !last;
-  if (last && q !== tick) { snd(tick > 5 || tick < 0 ? 'halytys' : 'kello', .5, q <= 2 ? 1.35 : 1); navigator.vibrate?.(tick > 5 ? [120, 60, 120] : 60); c.textContent = q; if (!calm) c.animate([{ transform: 'scale(1.35)', opacity: .5 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)' }); }
+  const c = $('count'), last = phase === 'mine' && q > 0 && q <= (fast && time <= 10 ? 3 : 5); c.hidden = !last; c.classList.toggle('pieni', fast && time <= 10);
+  if (last && q !== tick) { snd(!fast && (tick > 5 || tick < 0) ? 'halytys' : 'kello', .5, q <= 2 ? 1.35 : 1); navigator.vibrate?.(fast ? 30 : tick > 5 ? [120, 60, 120] : 60); c.textContent = q; if (!calm) c.animate([{ transform: 'scale(1.35)', opacity: .5 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)' }); }
   tick = q;
 }
-setInterval(clock, 250);
-const TIMES = [[30, '30 sekuntia'], [60, '1 minuutti'], [120, '2 minuuttia'], [180, '3 minuuttia'], [300, '5 minuuttia'], [600, '10 minuuttia'], [3600, '1 tunti'], [10800, '3 tuntia'], [43200, '12 tuntia'], [86400, '1 vuorokausi'], [172800, '2 vuorokautta'], [259200, '3 vuorokautta'], [604800, '7 vuorokautta']];
+setInterval(clock, 100);
+const BANKS = [['180+2', '3 min + 2 s siirrosta'], ['3+2', '3 s + 2 s siirrosta']];
+const TIMES = [[5, '5 sekuntia'], [10, '10 sekuntia'], [20, '20 sekuntia'], [30, '30 sekuntia'], [60, '1 minuutti'], [120, '2 minuuttia'], [180, '3 minuuttia'], [300, '5 minuuttia'], [600, '10 minuuttia'], [3600, '1 tunti'], [10800, '3 tuntia'], [43200, '12 tuntia'], [86400, '1 vuorokausi'], [172800, '2 vuorokautta'], [259200, '3 vuorokautta'], [604800, '7 vuorokautta']];
 async function commit(mv) {
   if (net) return netCommit(mv); if (game.pz) return pzCommit(mv);
   const id = run, b = brain; phase = 'busy'; V.sel = null; V.slots = null; V.ghosts = null; V.marks = null; V.pulse = false; $('coach').hidden = true; $('ok').disabled = true;
@@ -575,7 +579,7 @@ function dial() {
 }
 function hangUp() { const n = net; if (!n) return; net = null; me = 0; clearTimeout(n.re); clearTimeout(n.slowT); if (n.es) n.es.close(); run++; game = null; history.replaceState(history.state, '', location.pathname); document.title = 'Ruskamaa'; }
 const games = () => mem.get('games', []), forget = c => mem.set('games', games().filter(g => g.code !== c)), due = ms => { net.dl = ms == null ? 0 : Date.now() + ms; };
-function setRoom(r) { net.room = r; due(r.jaa); r.players.forEach(p => p.name = safe(p.name)); NAMES = r.players.map((p, i) => i === me ? 'Sinä' : p.name); }
+function setRoom(r) { net.room = r; due(r.jaa); net.clk = r.k; r.players.forEach(p => p.name = safe(p.name)); NAMES = r.players.map((p, i) => i === me ? 'Sinä' : p.name); }
 const VER = 5;
 function gotState(d) {
   if (d.room.ver > VER) { let n = 0; try { n = +sessionStorage.getItem('uusin') || 0; if (n < d.room.ver) sessionStorage.setItem('uusin', d.room.ver); } catch { n = 1e9; } if (n < d.room.ver) return location.reload(); }
@@ -589,7 +593,7 @@ function gotState(d) {
   net.gid = g.gid; net.q = []; lesson = null; reviews = []; game = X.Game.load({ cfg: { ...g.cfg, feed: g.feed }, log: g.log }); game.coach = false; game.lv = []; enter();
 }
 function gotRoom(r) { setRoom(r); if (!r.started) return lobby(); if (!game) return; hud(); if (!$('dock').hidden && phase !== 'over') dock(); if (phase === 'over' && game.shown && !$('veil').hidden && $('eBoard')) endSheet(); }
-function gotMove(d) { if (!game || d.gid !== net.gid) return; due(d.jaa); net.q.push(d); pump(); }
+function gotMove(d) { if (!game || d.gid !== net.gid) return; due(d.jaa); net.clk = d.k; net.q.push(d); pump(); }
 async function pump() {
   if (!net || net.pump === run) return; const n = net, id = n.pump = run;
   while (net === n && id === run && n.q.length) {
@@ -611,13 +615,13 @@ function lobby() {
   <h3>Pelaajat ${n}/5</h3><div class="ppl">${r.players.map((p, i) => `<div class="${p.on ? '' : 'off'}"><canvas width="84" height="99"></canvas><span><b>${p.name}${i === me ? ' (sinä)' : ''}</b><small>${p.bot ? 'Tietokone' : !p.on ? 'Ei yhteyttä' : p.host ? 'Järjestäjä' : 'Mukana'}</small></span>${host && p.bot ? `<button class="alt" data-lv="${i}" aria-label="Vaihda pelaajan ${p.name} tasoa">${LEVELS[p.lv]}</button>` : ''}${host && i !== me ? `<button class="x" data-rm="${i}" aria-label="Poista ${p.name}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` : ''}</div>`).join('')}</div>
   ${host && n < 5 ? '<button class="alt" id="lBot" style="width:100%;margin-top:9px">Lisää tietokone</button>' : ''}
   <h3>Pelin asetukset</h3>${tg('river', 'Joki') + tg('hermit', 'Apostoli') + tg('farm', 'Talonpojat') + tg('short', 'Lyhyt peli') + tg('aito', 'Vain aidot laatat', 'Sama laattavalikoima kuin alkuperäisessä lautapelissä.')}
-  <button class="tog slim" aria-pressed="${!!r.cfg.time}" id="lTime" ${host ? '' : 'disabled'}><span><b>Ajastettu</b><small>${r.cfg.time ? 'Kun aika loppuu, tietokone siirtää puolestasi.' : 'Miettimisaikaa ei ole rajattu.'}</small></span><i></i></button>
-  ${r.cfg.time ? `<label class="pick">Aikaa siirtoon<select id="lSel" ${host ? '' : 'disabled'}>${TIMES.map(([v, t]) => `<option value="${v}" ${v === r.cfg.time ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
+  <button class="tog slim" aria-pressed="${!!r.cfg.time}" id="lTime" ${host ? '' : 'disabled'}><span><b>Ajastettu</b><small>${r.cfg.inc ? 'Jokaisella on oma kello, joka käy vain omalla vuorolla. Kun aika loppuu, tietokone siirtää puolestasi.' : r.cfg.time ? 'Kun aika loppuu, tietokone siirtää puolestasi.' : 'Miettimisaikaa ei ole rajattu.'}</small></span><i></i></button>
+  ${r.cfg.time ? `<label class="pick">Aika<select id="lSel" ${host ? '' : 'disabled'}><optgroup label="Aikaa siirtoon">${TIMES.map(([v, t]) => `<option value="${v}" ${v === r.cfg.time && !r.cfg.inc ? 'selected' : ''}>${t}</option>`).join('')}</optgroup><optgroup label="Shakkikello">${BANKS.map(([v, t]) => `<option value="${v}" ${v === `${r.cfg.time}+${r.cfg.inc}` ? 'selected' : ''}>${t}</option>`).join('')}</optgroup></select></label>` : ''}
   <button class="alt" id="lPush" style="width:100%;margin-top:12px">${pushText()}</button>
   <div class="stack2">${host ? `<button class="go" id="lGo" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Odotetaan kavereita' : `Aloita ${n} pelaajalla`}</button>` : '<p class="tip">Järjestäjä aloittaa pelin, kun kaikki ovat mukana.</p>'}<button class="alt" id="lX">Poistu</button></div>`;
   if (!$('veil').hidden && $('sheet')._lobby === html && $('lX')) return; sheet(html, false); $('sheet')._lobby = html;
   const q = $('sheet'); q.scrollTop = at; q.querySelectorAll('.ppl canvas').forEach((c, p) => ART.folk(c.getContext('2d'), 42, 48, 80, p, { flat: 1 }));
-  $('lPush').onclick = pushToggle; $('lTime').onclick = () => act('asetus', { k: 'time', v: r.cfg.time ? 0 : opt.lastTime || 60 }); if ($('lSel')) $('lSel').onchange = e => { opt.lastTime = +e.target.value; keep(); act('asetus', { k: 'time', v: opt.lastTime }); };
+  $('lPush').onclick = pushToggle; $('lTime').onclick = () => act('asetus', { k: 'time', v: r.cfg.time ? 0 : opt.lastTime || 60 }); if ($('lSel')) $('lSel').onchange = e => { opt.lastTime = e.target.value.includes('+') ? e.target.value : +e.target.value; keep(); act('asetus', { k: 'time', v: opt.lastTime }); };
   $('lInv').onclick = invite; $('lX').onclick = leave; if ($('lBot')) $('lBot').onclick = () => act('botti'); if ($('lGo')) $('lGo').onclick = () => { snd('laatta'); act('aloita'); };
   q.querySelectorAll('[data-k]').forEach(b => b.onclick = () => act('asetus', { k: b.dataset.k, v: !r.cfg[b.dataset.k] })); q.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => act('taso', { i: +b.dataset.lv }));
   q.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => act('poista', { i: +b.dataset.rm, name: r.players[+b.dataset.rm].name }));

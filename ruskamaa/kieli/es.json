@@ -770,4 +770,12 @@
 "savuavat ruudut":"casillas humeantes",
 "{0} t":"{0} h",
 "{0} s":"{0} s",
-"Taustaäänet":"Sonido ambiente"}
+"Taustaäänet":"Sonido ambiente",
+"5 sekuntia":"5 segundos",
+"10 sekuntia":"10 segundos",
+"20 sekuntia":"20 segundos",
+"3 min + 2 s siirrosta":"3 min + 2 s por jugada",
+"3 s + 2 s siirrosta":"3 s + 2 s por jugada",
+"Shakkikello":"Reloj de ajedrez",
+"Aika":"Tiempo",
+"Jokaisella on oma kello, joka käy vain omalla vuorolla.":"Cada uno tiene su propio reloj, que solo corre en su turno."}

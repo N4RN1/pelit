@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ruskamaa</title>
-<script src="i18n.js?v=16"></script>
+<script src="i18n.js?v=17"></script>
 <style>.kieli body{visibility:hidden}</style>
 <meta name="claude:search" content="Ruskamaa on puhelimella pelattava laatanlaskupeli vihreässä maalaismaisemassa. Pelaaja rakentaa linnakkeita, asfalttiteitä, kirkkoja ja peltoja netissä 2–5 pelaajan kesken tai 1–4 tietokonevastustajaa vastaan neljällä vaikeustasolla. Mukana ovat joki, apostoli ja talonpojat valinnaisina lisäosina sekä opetusmoodi, joka arvioi siirtoja, antaa vihjeitä ja tarjoaa strategiaharjoituksia. Tile-laying strategy board game with a coach.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -188,6 +188,9 @@ p{margin:0}
 #sayB{display:none;flex:none;width:46px;border-radius:12px;background:rgba(13,47,55,.92);place-items:center}.net~#sayB{display:grid}.tall #hud .net~#sayB{height:52px}
 .how{display:grid;gap:12px}.how>div{display:grid;grid-template-columns:92px 1fr;gap:13px;align-items:center}.how canvas{width:92px;height:92px;border-radius:9px;display:block}.how span{font-size:16.5px;line-height:1.32}.how b{display:block;font-size:19px;color:#fff3d2}
 #howB,#langB{min-height:44px;padding:0 14px;color:var(--dim);font-weight:700;font-size:16px;text-decoration:underline;text-underline-offset:3px}
+.side #count.pieni{top:14px!important}
+#count.pieni{font-size:92px;line-height:1;inset:auto;top:calc(var(--hh,70px) + 14px);left:14px;right:auto;bottom:auto;width:auto;height:auto;transform:none}
+.seat em{gap:6px}.net .seat em,.tall #seats .seat em{display:flex!important;justify-content:space-between}.seat em span{overflow:hidden;text-overflow:ellipsis;min-width:0}.ck{flex:none;text-decoration:none;font-variant-numeric:tabular-nums lining-nums;color:var(--ochre)}.seat.on .ck{color:#fff}
 .vol{display:grid;grid-template-columns:1fr auto;gap:0 10px;background:#1f5660;border-radius:14px;padding:9px 16px 4px;font-weight:700}.jarvi .vol{background:#1f6285}.aavikko .vol{background:#855026}.tulivuori .vol{background:#5e2f34}.vol output{color:var(--dim)}.vol input{grid-column:1/3;width:100%;height:36px;margin:0;accent-color:var(--berry);cursor:pointer;touch-action:pan-y}
 .links{display:flex;flex-wrap:wrap;justify-content:center;margin:2px auto 0}#moveB,#statB{min-height:44px;padding:0 14px;color:var(--dim);font-weight:700;font-size:16px;text-decoration:underline;text-underline-offset:3px}
 .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.nums div{background:var(--deep);border-radius:14px;padding:9px 6px;text-align:center}.nums b{display:block;font-size:25px;line-height:1.1;font-variant-numeric:tabular-nums lining-nums}.nums small{color:var(--dim);font-size:15px}
@@ -271,14 +274,14 @@ body.jarvi{--lake:#22698d;--deep:#0c3450;--panel:#124663;--line:#2f7295}.jarvi .
 </style>
 <div id="veil" hidden><div id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div></div>
 
-<script src="engine.js?v=16"></script>
-<script src="art.js?v=16"></script>
-<script src="coach.js?v=16"></script>
-<script src="lessons.js?v=16"></script>
-<script src="puzzle.js?v=16"></script>
-<script src="kampanja.js?v=16"></script>
-<script src="kartta.js?v=16"></script>
-<script src="app.js?v=16"></script>
+<script src="engine.js?v=17"></script>
+<script src="art.js?v=17"></script>
+<script src="coach.js?v=17"></script>
+<script src="lessons.js?v=17"></script>
+<script src="puzzle.js?v=17"></script>
+<script src="kampanja.js?v=17"></script>
+<script src="kartta.js?v=17"></script>
+<script src="app.js?v=17"></script>
 <style>
 /* ---------- Leveät näytöt: ohjaimet paneelissa oikealla (tietokone, iPad vaaka, puhelin vaaka) ---------- */
 .side{--sr:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-left,0px);--pw:calc(clamp(270px,34vw,310px) + var(--sr))}

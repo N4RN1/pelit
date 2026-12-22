@@ -771,4 +771,12 @@
 "savuavat ruudut":"冒烟的格子",
 "{0} t":"{0} 小时",
 "{0} s":"{0} 秒",
-"Taustaäänet":"环境音"}
+"Taustaäänet":"环境音",
+"5 sekuntia":"5 秒",
+"10 sekuntia":"10 秒",
+"20 sekuntia":"20 秒",
+"3 min + 2 s siirrosta":"3 分钟 + 每步 2 秒",
+"3 s + 2 s siirrosta":"3 秒 + 每步 2 秒",
+"Shakkikello":"棋钟",
+"Aika":"时间",
+"Jokaisella on oma kello, joka käy vain omalla vuorolla.":"每人都有自己的时钟，只在自己的回合走时。"}

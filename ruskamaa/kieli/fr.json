@@ -770,4 +770,12 @@
 "savuavat ruudut":"cases fumantes",
 "{0} t":"{0} h",
 "{0} s":"{0} s",
-"Taustaäänet":"Ambiance"}
+"Taustaäänet":"Ambiance",
+"5 sekuntia":"5 secondes",
+"10 sekuntia":"10 secondes",
+"20 sekuntia":"20 secondes",
+"3 min + 2 s siirrosta":"3 min + 2 s par coup",
+"3 s + 2 s siirrosta":"3 s + 2 s par coup",
+"Shakkikello":"Pendule d'échecs",
+"Aika":"Temps",
+"Jokaisella on oma kello, joka käy vain omalla vuorolla.":"Chacun a sa propre pendule, qui ne tourne qu'à son tour."}
