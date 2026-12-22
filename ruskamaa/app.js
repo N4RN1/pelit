@@ -444,10 +444,10 @@ function bagSheet() {
   $('sheet').querySelectorAll('.bag canvas').forEach(c => c.getContext('2d').drawImage(ART.sprite(+c.dataset.t, 0, 160, s.hermit), 0, 0)); $('bx').onclick = closeSheet;
 }
 function menu() {
-  sheet(`<h2>Valikko</h2><div class="list"><button class="alt" id="mFit">Näytä koko lauta</button><button class="alt" id="mPts">Pisteytys lyhyesti</button>${lesson || net ? '' : `<button class="alt" id="mCo">Valmentaja: ${game.coach ? 'päällä' : 'pois'}</button>`}${net ? `<button class="alt" id="mInv">Pelin koodi ${net.code}</button><button class="alt" id="mPush">${pushText()}</button>` : ''}<button class="alt" id="mSp">Vastustajien tahti: ${opt.fast ? 'nopea' : 'rauhallinen'}</button><button class="alt" id="mSn">Äänet: ${opt.sound ? 'päällä' : 'pois'}</button><button class="alt" id="mHome">${lesson ? 'Alkuvalikko' : net ? 'Poistu pelistä' : 'Tallenna ja poistu'}</button><button class="go" id="mX">Jatka</button></div>`);
+  sheet(`<h2>Valikko</h2><div class="list"><button class="alt" id="mFit">Näytä koko lauta</button><button class="alt" id="mPts">Pisteytys lyhyesti</button>${lesson || net ? '' : `<button class="alt" id="mCo">Valmentaja: ${game.coach ? 'päällä' : 'pois'}</button>`}${net ? `<button class="alt" id="mInv">Pelin koodi ${net.code}</button><button class="alt" id="mPush">${pushText()}</button>` : ''}<button class="alt" id="mSp">Vastustajien tahti: ${opt.fast ? 'nopea' : 'rauhallinen'}</button><button class="alt" id="mSn">Äänet: ${opt.sound ? 'päällä' : 'pois'}</button><button class="alt" id="mHome">${lesson ? 'Alkuvalikko' : net ? 'Poistu pelistä' : 'Tallenna ja poistu'}</button>${lesson || net || game.over ? '' : '<button class="alt" id="mDel">Poista peli</button>'}<button class="go" id="mX">Jatka</button></div>`);
   $('mFit').onclick = () => { closeSheet(); fit(); }; $('mPts').onclick = rules; $('mX').onclick = closeSheet;
   if ($('mCo')) $('mCo').onclick = () => { game.coach = opt.coach = !game.coach; keep(); saveGame(); if (game.coach && phase === 'mine') thinkAhead(); if (!game.coach) $('coach').hidden = phase !== 'over'; if (phase === 'mine') dock(); menu(); };
-  $('mSp').onclick = () => { opt.fast = !opt.fast; keep(); menu(); }; $('mSn').onclick = () => { opt.sound = !opt.sound; keep(); menu(); }; $('mHome').onclick = net ? leaveAsk : home; if ($('mInv')) { $('mInv').onclick = invite; $('mPush').onclick = pushToggle; }
+  $('mSp').onclick = () => { opt.fast = !opt.fast; keep(); menu(); }; $('mSn').onclick = () => { opt.sound = !opt.sound; keep(); menu(); }; $('mHome').onclick = net ? leaveAsk : home; if ($('mDel')) $('mDel').onclick = () => askDelete(dropSolo, menu); if ($('mInv')) { $('mInv').onclick = invite; $('mPush').onclick = pushToggle; }
 }
 function rules() {
   sheet(`<h2>Pisteytys lyhyesti</h2><table><thead><tr><th>Alue</th><th>Valmis</th><th>Lopussa kesken</th></tr></thead><tbody><tr><td>Linnake, laatta</td><td>2 p</td><td>1 p</td></tr><tr><td>Linnake, vaakuna</td><td>+2 p</td><td>+1 p</td></tr><tr><td>Tie, laatta</td><td>1 p</td><td>1 p</td></tr><tr><td>Kirkko</td><td>9 p</td><td>1 p / laatta</td></tr><tr><td>Leikkipuisto</td><td>9 p</td><td>1 p / laatta</td></tr><tr><td>Pelto, valmis linnake</td><td>–</td><td>3 p</td></tr></tbody></table>
@@ -537,8 +537,30 @@ async function invite() {
   try { if (navigator.share) return await navigator.share({ title: 'Ruskamaa', text, url }); await navigator.clipboard.writeText(url); pill('Linkki kopioitu'); } catch (e) { if (e.name !== 'AbortError') pill('Koodi on ' + net.code, '', 5000); }
 }
 async function leave() { const n = net; await act('poistu'); if (net === n) { forget(n.code); hangUp(); } home(); }
+/* Keskeneräisen pelin poisto: vain kun vastassa on pelkkiä tietokoneita */
+const onlyBots = () => !!net && net.room.players.every((p, i) => i === me || p.bot || p.left);
+function askDelete(yes, back = closeSheet) {
+  sheet(`<h2>Poistetaanko peli?</h2><p>Keskeneräinen peli häviää pysyvästi, eikä sitä voi palauttaa.</p><div class="stack2"><button class="go" id="dY">Poista peli</button><button class="alt" id="dN">Säilytä</button></div>`);
+  $('dN').onclick = back; $('dY').onclick = async () => { $('dY').disabled = true; if (await yes() === false) $('dY') && ($('dY').disabled = false); };
+}
+const X_ICON = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+function dropSolo() { mem.set('game', null); game = null; home(); pill('Peli poistettu'); }
+async function dropNet(c) {
+  const d = games().find(g => g.code === c); if (!d) return;
+  try { await post('teko', { code: d.code, token: d.token, a: 'poistu' }); } catch (e) { if (/yhteyttä|käytettävissä/.test(e.message)) { pill(e.message, 'gd', 3200); return false; } } // muu virhe: peliä ei enää ole
+  forget(c); closeSheet(); netButtons(); pill('Peli poistettu');
+}
+function savedSolo() { // tallennettu yksinpeli alkuvalikossa
+  const d = mem.get('game', null); $('resume').hidden = !d;
+  $('sSolo').innerHTML = d ? `<div class="mrow"><button class="mine" data-go><b>Kesken oleva peli</b><small>${d.cfg.np} pelaajaa, ${d.log.length} siirtoa pelattu</small></button><button class="x" data-del aria-label="Poista kesken oleva peli">${X_ICON}</button></div>` : '';
+}
+$('sSolo').onclick = e => { const b = e.target.closest('button'); if (!b) return; if ('del' in b.dataset) askDelete(dropSolo); else { const d = mem.get('game', null); if (d) loadGame(d); } };
 function leaveAsk() {
   if (game && game.over) return leave();
+  if (onlyBots()) {
+    sheet(`<h2>Poistutaanko pelistä?</h2><p>Alkuvalikosta pääset takaisin tähän peliin milloin vain. Vastassa on vain tietokoneita, joten voit myös poistaa pelin.</p><div class="stack2"><button class="go" id="qS">Jatka pelaamista</button><button class="alt" id="qP">Alkuvalikkoon, jatkan myöhemmin</button><button class="alt" id="qL">Poista peli</button></div>`);
+    $('qS').onclick = closeSheet; $('qP').onclick = () => { hangUp(); home(); }; $('qL').onclick = () => askDelete(leave, leaveAsk); return;
+  }
   sheet(`<h2>Poistutaanko pelistä?</h2><p>Alkuvalikosta pääset takaisin tähän peliin milloin vain. Jos luovutat, tietokone pelaa pelisi loppuun.</p><div class="stack2"><button class="go" id="qS">Jatka pelaamista</button><button class="alt" id="qP">Alkuvalikkoon, jatkan myöhemmin</button><button class="alt" id="qL">Luovuta ja poistu</button></div>`);
   $('qS').onclick = closeSheet; $('qP').onclick = () => { hangUp(); home(); }; $('qL').onclick = leave;
 }
@@ -554,15 +576,15 @@ function nameSheet(code) { // code = null: uusi peli, '' = kysy koodi
 }
 async function netButtons() { // omat kesken olevat pelit
   const el = $('nList'), g = games(); if (!g.length) return el.innerHTML = '';
-  const line = (c, a, b, hot) => `<button class="mine${hot ? ' hot' : ''}" data-c="${c}"><b>${a}</b><small>${b}</small></button>`;
+  const line = (c, a, b, hot, del) => `<div class="mrow"><button class="mine${hot ? ' hot' : ''}" data-c="${c}"><b>${a}</b><small>${b}</small></button>${del ? `<button class="x" data-del="${c}" aria-label="Poista peli ${c}">${X_ICON}</button>` : ''}</div>`;
   if (!el.children.length) el.innerHTML = g.map(z => line(safe(z.code), 'Peli ' + safe(z.code), 'Haen tilannetta…')).join('');
   let r; try { r = (await post('omat', { g })).g; } catch { return el.innerHTML = g.map(z => line(safe(z.code), 'Peli ' + safe(z.code), 'Ei yhteyttä')).join(''); }
   if (net) return; const gone = g.filter((z, i) => !r[i]).map(z => z.code); if (gone.length) mem.set('games', games().filter(z => !gone.includes(z.code)));
   const nm = t => String(t).replace(/[^\p{L}\p{N} _.,-]/gu, '');
-  el.innerHTML = r.filter(Boolean).sort((x, y) => (y.oma - x.oma) || (x.ohi - y.ohi)).map(z => line(safe(z.code), nm(z.muut) || 'Peli ' + safe(z.code), z.ohi ? 'Päättynyt, katso tulokset' : !z.alkanut ? 'Odottaa aloitusta' : (z.oma ? 'Sinun vuorosi' : `Vuorossa ${nm(z.vuoro)}`) + (z.jaa != null ? `, aikaa ${left(z.jaa)}` : ''), z.oma)).join('');
+  el.innerHTML = r.filter(Boolean).sort((x, y) => (y.oma - x.oma) || (x.ohi - y.ohi)).map(z => line(safe(z.code), nm(z.muut) || 'Peli ' + safe(z.code), z.ohi ? 'Päättynyt, katso tulokset' : !z.alkanut ? 'Odottaa aloitusta' : (z.oma ? 'Sinun vuorosi' : `Vuorossa ${nm(z.vuoro)}`) + (z.jaa != null ? `, aikaa ${left(z.jaa)}` : ''), z.oma, z.poistettava)).join('');
 }
 const openGame = c => { const d = games().find(g => g.code === c); if (d) connect(d.code, d.token); return !!d; };
-$('nList').onclick = e => { const b = e.target.closest('button'); if (b) openGame(b.dataset.c); };
+$('nList').onclick = e => { const b = e.target.closest('button'); if (b) b.dataset.del ? askDelete(() => dropNet(b.dataset.del)) : openGame(b.dataset.c); };
 $('nNew').onclick = () => nameSheet(null); $('nJoin').onclick = () => nameSheet('');
 function netBoot() {
   const old = mem.get('net', null); if (old && old.code) { mem.set('games', [old, ...games().filter(g => g.code !== old.code)]); mem.set('net', null); }
@@ -604,7 +626,7 @@ document.addEventListener('visibilitychange', wake); addEventListener('online', 
 
 /* ---------- Alkuvalikko ---------- */
 function home() {
-  run++; phase = 'home'; if (game && !lesson && !game.over) saveGame(); closeSheet(); $('home').hidden = false; $('hud').hidden = $('dock').hidden = true; $('coach').hidden = true; netButtons(); $('resume').hidden = !mem.get('game', null); setup(); hero();
+  run++; phase = 'home'; if (game && !lesson && !game.over) saveGame(); closeSheet(); $('home').hidden = false; $('hud').hidden = $('dock').hidden = true; $('coach').hidden = true; netButtons(); savedSolo(); setup(); hero();
 }
 function setup() {
   $('nP').innerHTML = [2, 3, 4, 5].map(n => `<button aria-pressed="${opt.np === n}" data-n="${n}">${n}</button>`).join('');
@@ -648,7 +670,7 @@ function hero() { // aito pelitilanne maisemana
 }
 
 /* ---------- Käynnistys ---------- */
-resize(); setup(); hero(); $('resume').hidden = !mem.get('game', null); requestAnimationFrame(draw); netBoot(); ART.onload = () => { dirty = true; setup(); hero(); if (game && !$('dock').hidden) dock(); }; if (window.ART.ready) ART.onload();
+resize(); setup(); hero(); savedSolo(); requestAnimationFrame(draw); netBoot(); ART.onload = () => { dirty = true; setup(); hero(); if (game && !$('dock').hidden) dock(); }; if (window.ART.ready) ART.onload();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { dirty = true; });
 window.claude?.hot?.snapshot?.(() => ({ in: phase !== 'home' && !lesson && !!game && !game.over }));
 const boot = d => { if (d && d.in) { const g = mem.get('game', null); if (g) loadGame(g); } };

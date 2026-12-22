@@ -158,7 +158,7 @@ const srv = http.createServer(async (q, s) => {
     const d = await body(q);
     if (u.pathname === '/api/ruskamaa/omat') { // pelaajan omat kesken olevat pelit alkuvalikkoon
       limit(ip, 'o', 600, 10 * MIN); if (!Array.isArray(d.g)) fail('Virheellinen pyyntö');
-      return json(200, { g: d.g.slice(0, 12).map(z => { const r = z && rooms.get(String(z.code)), p = r && bySelf(r, z.token); if (!p) return null; const g = r.game, t = g && !g.over ? r.players[g.S.turn] : null; return { code: r.code, muut: others(r, p), alkanut: !!g, ohi: !!(g && g.over), vuoro: t ? t.name : '', oma: t === p, jaa: leftOf(r) }; }) });
+      return json(200, { g: d.g.slice(0, 12).map(z => { const r = z && rooms.get(String(z.code)), p = r && bySelf(r, z.token); if (!p) return null; const g = r.game, t = g && !g.over ? r.players[g.S.turn] : null; return { code: r.code, muut: others(r, p), alkanut: !!g, ohi: !!(g && g.over), vuoro: t ? t.name : '', oma: t === p, poistettava: !(g && g.over) && r.players.every(q => q === p || q.bot || q.left), jaa: leftOf(r) }; }) });
     }
     if (u.pathname === '/api/ruskamaa/uusi') {
       limit(ip, 'u', 30, 60 * MIN); if (rooms.size >= MAXROOMS) fail('Palvelin on täynnä, yritä myöhemmin');
