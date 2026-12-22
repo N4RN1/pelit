@@ -45,7 +45,7 @@ const text = n => { if (done.get(n) === n.nodeValue) return; const v = I.tr(n.no
 const attr = (e, a) => { const s = e.getAttribute(a); if (!s) return; let m = done.get(e); if (!m) done.set(e, m = {}); if (m[a] === s) return; const v = m[a] = I.tr(s); if (v !== s) e.setAttribute(a, v); };
 function visit(n) { if (n.nodeType === 3) return text(n); if (n.nodeType !== 1 || n.tagName === 'SCRIPT' || n.tagName === 'STYLE') return; for (const a of ATTR) if (n.hasAttribute(a)) attr(n, a); for (const c of n.childNodes) visit(c); }
 const dom = new Promise(r => document.readyState === 'loading' ? addEventListener('DOMContentLoaded', r) : r());
-I.ready = Promise.all([fetch(`kieli/${lang}.json?v=1`).then(r => r.json()), dom]).then(([d]) => {
+I.ready = Promise.all([fetch(`kieli/${lang}.json?v=2`).then(r => r.json()), dom]).then(([d]) => {
   I.tr = make(d); I.tr.names({ Vilja: 'Vilja', Viljan: 'Vilja', Otso: 'Otso', Otson: 'Otso', Hilla: 'Hilla', Hillan: 'Hilla', Tuisku: 'Tuisku', Tuiskun: 'Tuisku', Ruskamaa: 'Ruskamaa' }); const K = root.KAMPANJA; if (K) for (const l of K.LANDS) for (const f of l.foes) I.tr.names({ [f.gen]: f.name, [f.name]: f.name }); document.title = I.tr(document.title); visit(document.body);
   new MutationObserver(l => { for (const m of l) if (m.type === 'childList') m.addedNodes.forEach(visit); else if (m.type === 'characterData') text(m.target); else attr(m.target, m.attributeName); }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR });
 }).catch(() => { I.lang = 'fi'; }).finally(() => H.classList.remove('kieli')); setTimeout(() => H.classList.remove('kieli'), 3000);
