@@ -51,6 +51,29 @@ function house(c, S, x, y, u, flip) { // hirsitupa turvekatolla
   poly(c, S, [[X(-w * .55), y - h - d * .95], [X(w * .62), y - h - d * 1.05], [X(w * .75), y - h - d * .75], [X(-w * .42), y - h - d * .62]], INK.turfHi);
   poly(c, S, [[X(-w * .55), y - h - d * .95], [X(-w * 1.13), y - h * .78], [X(-w * .98), y - h * .7], [X(-w * .55), y - h - d * .68], [X(-w * .02), y - h * .8]], INK.turfLo);
 }
+// Kuntien vaakunat (Wikimedia Commons, PD-Coa-Finland): yksi jokaiselle vaakunalaatalle
+const ARMS = ['Kempele', 'Tyrnävä', 'Liminka', 'Muhos', 'Ii', 'Kuusamo', 'Rovaniemi', 'Joensuu'], armsImg = new Image(), ARM0 = {};
+{ let n = 0; T.forEach((d, t) => { if (d.a) { ARM0[t] = n; n += d.n; } }); }
+armsImg.onload = () => { cache.clear(); window.ART.ready = true; window.ART.onload && window.ART.onload(); }; armsImg.src = 'vaakunat.webp';
+const armOf = (t, v) => ARM0[t] === undefined ? -1 : (ARM0[t] + Math.min(v || 0, T[t].n - 1)) % ARMS.length;
+function arms(c, S, x, y, w, i) { // kilpi, jonka keskikohta on (x, y)
+  const h = w * 1.15, X = x - w / 2, Y = y - h / 2, sh = (g) => { c.beginPath(); c.moveTo((X - g) * S, (Y - g) * S); c.lineTo((X + w + g) * S, (Y - g) * S); c.lineTo((X + w + g) * S, (Y + h * .55) * S); c.bezierCurveTo((X + w + g) * S, (Y + h * .86) * S, (x + w * .26) * S, (Y + h + g) * S, x * S, (Y + h + g) * S); c.bezierCurveTo((x - w * .26) * S, (Y + h + g) * S, (X - g) * S, (Y + h * .86) * S, (X - g) * S, (Y + h * .55) * S); c.closePath(); };
+  c.save(); c.translate(S * .009, S * .013); sh(.012); c.fillStyle = 'rgba(25,8,8,.5)'; c.fill(); c.restore();
+  sh(.013); c.fillStyle = '#f6e3b0'; c.fill(); c.strokeStyle = '#6b4a1a'; c.lineWidth = Math.max(.6, S * .006); c.stroke();
+  if (armsImg.complete && armsImg.naturalWidth) { c.imageSmoothingQuality = 'high'; c.drawImage(armsImg, i * 160, 0, 160, 184, X * S, Y * S, w * S, h * S); } else { sh(0); c.fillStyle = '#2c5aa0'; c.fill(); }
+}
+function playground(c, S, x, y) { // suomalainen leikkipuisto: hiekka, keinut, liukumäki, hiekkalaatikko
+  const P = (pts, f) => poly(c, S, pts.map(([a, b]) => [x + a, y + b]), f), L = (a, b, d, e, w, col) => { c.beginPath(); c.moveTo((x + a) * S, (y + b) * S); c.lineTo((x + d) * S, (y + e) * S); c.lineWidth = w * S; c.strokeStyle = col; c.lineCap = 'round'; c.stroke(); };
+  ell(c, S, x + .008, y + .022, .152, .118, INK.shadow); ell(c, S, x, y + .012, .15, .115, '#a8743c'); ell(c, S, x, y + .01, .138, .104, '#ecd49a');
+  // keinut
+  L(-.112, .035, -.09, -.085, .012, '#c8202c'); L(-.068, .035, -.09, -.085, .012, '#e23a3f'); L(-.002, .035, .02, -.085, .012, '#c8202c'); L(.042, .035, .02, -.085, .012, '#e23a3f'); L(-.092, -.085, .022, -.085, .014, '#2f6fd0');
+  for (const [q, k] of [[-.055, -.008], [-.015, .01]]) { L(q - .011, -.082, q - .011 + k, .002, .004, '#4a4a55'); L(q + .011, -.082, q + .011 + k, .002, .004, '#4a4a55'); L(q - .014 + k, .003, q + .014 + k, .003, .012, '#2b2f3a'); }
+  // liukumäki
+  L(.066, .05, .066, -.055, .01, '#3f8f4a'); L(.092, .045, .092, -.055, .01, '#357a40'); for (const b of [.025, 0, -.025]) L(.067, b, .091, b, .006, '#d9efc9');
+  P([[.056, -.055], [.102, -.055], [.079, -.098]], '#e23a3f'); P([[.09, -.05], [.104, -.052], [.135, .035], [.112, .045]], '#f5b81c'); P([[.09, -.05], [.095, -.051], [.12, .042], [.112, .045]], '#c98a08');
+  // hiekkalaatikko
+  P([[-.05, .05], [.035, .05], [.048, .098], [-.064, .098]], '#8a5a2c'); P([[-.041, .057], [.027, .057], [.036, .09], [-.051, .09]], '#fbeec4'); ell(c, S, x - .012, y + .072, .017, .011, '#e6cb86'); P([[.006, .064], [.024, .064], [.021, .082], [.009, .082]], '#2f6fd0');
+}
 function aitta(c, S, x, y, u) { // riista-aitta jalkojen päällä, kultainen katto
   ell(c, S, x + u * .08, y + u * .02, u * .5, u * .14, 'rgba(30,12,12,.42)');
   for (const q of [-.28, .28]) poly(c, S, [[x + (q - .05) * u, y], [x + (q + .05) * u, y], [x + (q + .1) * u, y - u * .3], [x + (q - .1) * u, y - u * .3]], '#4a2a1c');
@@ -181,7 +204,7 @@ function paintTile(ctx, S, t, r, opt = {}) {
     put(n, two ? .2 : .19, q => mine(q) && mine([q[0] + .07, q[1]]) && mine([q[0] - .07, q[1]]) && mine([q[0], q[1] + .04]) && mine([q[0], q[1] - .05]) && !near(q, keep, .17) && !near(q, [s.pos], two ? .13 : .15),
       (x, y, f) => house(ctx, S, x, y + .04, .15, f < .4));
   });
-  g.aittas.forEach(a => { const p = rp(a); items.push([p[1] + .07, () => aitta(ctx, S, p[0], Math.max(.19, p[1] + .07), .17)]); });
+  g.aittas.forEach(a => { const p = rp(a); items.push([9, () => arms(ctx, S, Math.max(.125, Math.min(.875, p[0])), Math.max(.135, Math.min(.865, p[1])), .185, armOf(t, opt.v))]); });
   // Kirkko pihoineen ja kiviaitoineen
   if (g.circle) {
     const p = rp(g.circle), rx = .2, ry = .165, cy = p[1] + .03;
@@ -191,14 +214,7 @@ function paintTile(ctx, S, t, r, opt = {}) {
     items.push([p[1] + .09, () => church(ctx, S, p[0] - .005, p[1] + .105, .265)]);
   }
   if (g.berry && opt.berry) {
-    const p = rp(g.berry), R0 = .105;
-    ell(ctx, S, p[0] + .012, p[1] + .022, R0 + .02, R0 * .86, INK.shadow);
-    for (let i = 0; i < 11; i++) { const a = i / 11 * TAU; ell(ctx, S, p[0] + Math.cos(a) * R0 * .78, p[1] + Math.sin(a) * R0 * .64, .045, .036, i % 2 ? INK.leaf : INK.leafLo); }
-    ell(ctx, S, p[0], p[1], R0 * .8, R0 * .64, INK.leaf);
-    for (const [x, y] of [[-.055, -.03], [0, -.05], [.055, -.025], [-.03, .012], [.03, .016], [-.068, .03], [.068, .034], [0, .05]]) {
-      const X = p[0] + x, Y = p[1] + y;
-      ell(ctx, S, X, Y, .021, .02, '#c4500c'); ell(ctx, S, X - .002, Y - .003, .018, .017, INK.berry); ell(ctx, S, X - .007, Y - .008, .006, .006, INK.berryHi);
-    }
+    const p = rp(g.berry); items.push([p[1], () => playground(ctx, S, Math.max(.16, Math.min(.84, p[0])), Math.max(.15, Math.min(.86, p[1])))]);
     free.push(g.berry);
   }
   if (d.id === 'lato') { const p = rp([.5, .3]); items.push([p[1] + .06, () => barn(ctx, S, p[0], p[1] + .08, .25)]); }
@@ -206,7 +222,7 @@ function paintTile(ctx, S, t, r, opt = {}) {
   // Metsä
   const busy = [...free, ...(g.circle ? [g.circle] : []), ...g.fires];
   const wood = d.segs.filter(s => s.k === F).reduce((a, s) => a + s.size, 0) / (N * N);
-  put(Math.round(3 + wood * 6), .13, q => clear(q, F, .06) && !near(q, busy, .15) && !(d.id === 'lato' && near(q, [[.5, .3]], .22)) && !(g.berry && opt.berry && near(q, [g.berry], .17)) && !(g.circle && near(q, [g.circle], .27)),
+  put(Math.round(3 + wood * 6), .13, q => clear(q, F, .06) && !near(q, busy, .15) && !(d.id === 'lato' && near(q, [[.5, .3]], .22)) && !(g.berry && opt.berry && near(q, [g.berry], .21)) && !(g.circle && near(q, [g.circle], .27)),
     (x, y, f, h) => f < .36 ? spruce(ctx, S, x, y + .05, .15 + h * .04) : f < .76 ? birch(ctx, S, x, y + .05, .14 + h * .03, f > .68) : bale(ctx, S, x, y + .02, .075));
   items.sort((a, b) => a[0] - b[0]).forEach(i => i[1]());
   ctx.restore();
@@ -231,8 +247,8 @@ function folk(ctx, x, y, h, col, o = {}) {
   if (o.lie) { ctx.rotate(-1.42); ctx.translate(0, .02); }
   const body = () => { ctx.moveTo(-.085, -.17); ctx.bezierCurveTo(-.09, .06, -.25, .12, -.255, .33); ctx.lineTo(-.255, .4); ctx.bezierCurveTo(-.24, .5, .24, .5, .255, .4); ctx.lineTo(.255, .33); ctx.bezierCurveTo(.25, .12, .09, .06, .085, -.17); ctx.closePath(); };
   const head = () => { ctx.moveTo(.175, -.31); ctx.arc(0, -.31, .175, 0, TAU); };
-  const hat = () => { ctx.moveTo(-.31, -.41); ctx.quadraticCurveTo(-.2, -.45, -.16, -.45); ctx.bezierCurveTo(-.16, -.7, -.09, -.68, 0, -.65); ctx.bezierCurveTo(.09, -.68, .16, -.7, .16, -.45); ctx.quadraticCurveTo(.2, -.45, .31, -.41); ctx.quadraticCurveTo(0, -.28, -.31, -.41); ctx.closePath(); };
-  const all = () => { ctx.beginPath(); body(); head(); if (o.herm) hat(); };
+  const halo = (w, col) => { ctx.beginPath(); ctx.ellipse(0, -.56, .2, .07, 0, 0, TAU); ctx.lineWidth = w; ctx.strokeStyle = col; ctx.stroke(); };
+  const all = () => { ctx.beginPath(); body(); head(); };
   all(); ctx.strokeStyle = 'rgba(255,252,238,.85)'; ctx.lineWidth = .13; ctx.stroke();
   all(); ctx.strokeStyle = c.lo; ctx.lineWidth = .055; ctx.stroke();
   const g = ctx.createLinearGradient(-.26, 0, .26, 0); g.addColorStop(0, c.c); g.addColorStop(.26, c.hi); g.addColorStop(.5, c.c); g.addColorStop(1, c.lo);
@@ -241,16 +257,17 @@ function folk(ctx, x, y, h, col, o = {}) {
   ctx.fillStyle = c.lo; ctx.beginPath(); ctx.ellipse(0, -.135, .12, .04, 0, 0, TAU); ctx.fill();
   const r = ctx.createRadialGradient(-.06, -.38, .02, 0, -.31, .2); r.addColorStop(0, c.hi); r.addColorStop(.5, c.c); r.addColorStop(1, c.lo);
   ctx.fillStyle = r; ctx.beginPath(); head(); ctx.fill();
-  if (o.herm) { ctx.beginPath(); hat(); ctx.fillStyle = '#f0c04a'; ctx.fill(); ctx.strokeStyle = '#5a370c'; ctx.lineWidth = .035; ctx.stroke(); ctx.lineWidth = .06; ctx.beginPath(); ctx.moveTo(-.155, -.47); ctx.quadraticCurveTo(0, -.4, .155, -.47); ctx.stroke(); }
+  if (o.herm) { halo(.13, 'rgba(255,252,238,.85)'); halo(.095, '#7a4f06'); halo(.055, '#ffd23f'); }
   ctx.restore();
 }
 
 /* ---------- Välimuisti ---------- */
 const cache = new Map();
-function sprite(t, r, size, berry) {
-  const k = t + ':' + r + ':' + size + ':' + (berry ? 1 : 0); let c = cache.get(k);
-  if (!c) { c = document.createElement('canvas'); c.width = c.height = size; paintTile(c.getContext('2d'), size, t, r, { berry }); cache.set(k, c); }
+function sprite(t, r, size, berry, v = 0) {
+  if (ARM0[t] === undefined) v = 0;
+  const k = t + ':' + r + ':' + size + ':' + (berry ? 1 : 0) + ':' + v; let c = cache.get(k);
+  if (!c) { c = document.createElement('canvas'); c.width = c.height = size; paintTile(c.getContext('2d'), size, t, r, { berry, v }); cache.set(k, c); }
   return c;
 }
-window.ART = { paintTile, sprite, folk, FOLK, INK, spruce, birch, house, aitta, church, barn, ell, poly, clear: () => cache.clear() };
+window.ART = { ARMS, armOf, paintTile, sprite, folk, FOLK, INK, spruce, birch, house, aitta, church, barn, ell, poly, clear: () => cache.clear() };
 })();

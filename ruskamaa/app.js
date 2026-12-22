@@ -6,7 +6,8 @@ let NAMES = ['Sinä', ...BOTS], me = 0, net = null; // me = oma paikka, net = ne
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const mem = { get(k, d) { try { return JSON.parse(localStorage.getItem('ruskamaa.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('ruskamaa.' + k, JSON.stringify(v)); } catch {} } };
-const opt = { np: 3, lv: [1, 1, 1, 1], river: true, hermit: false, farm: true, coach: true, short: false, sound: true, fast: false, ...mem.get('opt', {}) };
+const opt = { np: 3, lv: [1, 1, 1, 1], river: true, hermit: false, farm: true, coach: true, short: false, sound: true, fast: false, time: 0, push: false, ...mem.get('opt', {}) };
+if (!opt.v2) { opt.v2 = 1; opt.hermit = true; } // apostoli ja leikkipuistot mukaan oletuksena
 const keep = () => mem.set('opt', opt);
 
 /* ---------- Äänet ---------- */
@@ -18,6 +19,8 @@ function snd(kind) {
     const t = ac.currentTime, tone = (f, d, at, v, type = 'triangle') => { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t + at); o.frequency.exponentialRampToValueAtTime(f * .72, t + at + d); g.gain.setValueAtTime(v, t + at); g.gain.exponentialRampToValueAtTime(.001, t + at + d); o.connect(g).connect(ac.destination); o.start(t + at); o.stop(t + at + d); };
     if (kind === 'tile') tone(170, .1, 0, .22); else if (kind === 'turn') tone(420, .04, 0, .06);
     else if (kind === 'folk') tone(620, .06, 0, .1); else if (kind === 'score') { tone(392, .22, 0, .1); tone(587, .3, .1, .1); }
+    else if (kind === 'oma') { tone(523, .16, 0, .16); tone(784, .3, .14, .18); }
+    else if (kind === 'kello') tone(880, .05, 0, .09, 'square');
     else if (kind === 'end') [392, 494, 587, 784].forEach((f, i) => tone(f, .4, i * .13, .1));
   } catch {}
 }
@@ -61,10 +64,12 @@ function paintMask(cell, seg, col, a) {
 }
 function paintFeature(S, f, col, a) { f = find(f); for (let i = 0; i < S.nc; i++) { const c = S.cells[i]; c.sf.forEach((s, j) => { if (find(s) === f) paintMask(c, j, col, a); }); } }
 function rr(x, y, w, h, r) { cx.beginPath(); cx.roundRect(x, y, w, h, r); }
-const spr = (t, r) => ART.sprite(t, r, cam.z * D <= 110 ? 112 : cam.z * D <= 200 ? 200 : 300, V.S.hermit);
+const nth = new WeakMap(); // monesko samanlainen laatta: siitä tulee vaakuna
+function copyOf(S, t, cell) { if (cell && nth.has(cell)) return nth.get(cell); let n = 0; for (let i = 0; i < S.nc && S.cells[i] !== cell; i++) if (S.cells[i].t === t) n++; if (cell) nth.set(cell, n); return n; }
+const spr = (t, r, cell) => ART.sprite(t, r, cam.z * D <= 110 ? 112 : cam.z * D <= 200 ? 200 : 300, V.S.hermit, copyOf(V.S, t, cell));
 const spotOf = (cell, seg) => { const s = T[cell.t].segs[seg], p = X.rotP(s.pos, cell.r), m = s.k === M; return [cell.x + p[0] + (m ? .13 : 0), cell.y + p[1] + (m ? .18 : 0)]; }; // kirkossa nappula seisoo oven edessä
 function drawFolk(cell, pc, o = {}) { const [wx, wy] = spotOf(cell, pc.seg), [px, py] = toS(wx, wy), lie = T[cell.t].segs[pc.seg].k === F; ART.folk(cx, px, py - (lie ? 0 : cam.z * .03), Math.max(16, cam.z * (o.s || .3)), pc.p, { lie, herm: pc.h, alpha: o.alpha }); }
-function tileAt(t, r, x, y, a = 1, s = 1) { const [px, py] = toS(x + .5, y + .5), z = cam.z * s; cx.globalAlpha = a; cx.drawImage(spr(t, r), px - z / 2, py - z / 2, z, z); cx.globalAlpha = 1; }
+function tileAt(t, r, x, y, a = 1, s = 1, cell) { const [px, py] = toS(x + .5, y + .5), z = cam.z * s; cx.globalAlpha = a; cx.drawImage(spr(t, r, cell), px - z / 2, py - z / 2, z, z); cx.globalAlpha = 1; }
 
 function draw(now) {
   requestAnimationFrame(draw);
@@ -78,7 +83,7 @@ function draw(now) {
   const hide = new Set(anims.filter(a => a.tile && now < a.t0 + a.d).map(a => a.tile));
   cx.fillStyle = '#3f7f86'; for (const c of cells) { if (hide.has(c)) continue; const [a, b] = toS(c.x, c.y); rr(a - z * .07, b - z * .07, z * 1.14, z * 1.14, z * .12); cx.fill(); }
   cx.fillStyle = '#0c2f37'; for (const c of cells) { if (hide.has(c)) continue; const [a, b] = toS(c.x, c.y); rr(a - z * .015, b + z * .03, z * 1.03, z * 1.03, z * .04); cx.fill(); }
-  for (const c of cells) if (!hide.has(c)) tileAt(c.t, c.r, c.x, c.y);
+  for (const c of cells) if (!hide.has(c)) tileAt(c.t, c.r, c.x, c.y, 1, 1, c);
   // Tarkasteltava alue
   if (V.look) paintFeature(S, V.look, '#ffffff', .5);
   for (const a of anims) if (a.f && now > a.t0 && now < a.t0 + a.d) { const k = (now - a.t0) / a.d; paintFeature(S, a.f, '#fff3b0', .75 * Math.sin(k * Math.PI)); }
@@ -110,7 +115,7 @@ function draw(now) {
   // Animaatiot
   for (let i = anims.length - 1; i >= 0; i--) {
     const a = anims[i], k = (now - a.t0) / a.d; if (k >= 1 && !(a.pop)) { anims.splice(i, 1); continue; } if (a.pop && now > a.t0 + 260) { anims.splice(i, 1); continue; } if (k < 0) continue;
-    if (a.tile) { const e = 1 - (1 - k) ** 2; tileAt(a.tile.t, a.tile.r, a.tile.x, a.tile.y - (1 - e) * .5, Math.min(1, k * 2.4), 1.35 - .35 * e); }
+    if (a.tile) { const e = 1 - (1 - k) ** 2; tileAt(a.tile.t, a.tile.r, a.tile.x, a.tile.y - (1 - e) * .5, Math.min(1, k * 2.4), 1.35 - .35 * e, a.tile); }
     if (a.text) { const [px, py] = toS(a.x, a.y - k * .55); cx.globalAlpha = k > .7 ? (1 - k) / .3 : 1; cx.font = `800 ${Math.max(26, z * .42)}px Skranji,"Alegreya Sans",sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineWidth = 7; cx.lineJoin = 'round'; cx.strokeStyle = '#0d2f37'; cx.strokeText(a.text, px, py); cx.fillStyle = a.col; cx.fillText(a.text, px, py); cx.globalAlpha = 1; }
   }
 }
@@ -145,11 +150,11 @@ function enter() {
 }
 function hud() {
   const s = S(), sc = game.over && game.before && !game.shown ? game.before : s.score;
-  $('seats').innerHTML = sc.map((v, p) => `<button class="seat${p === s.turn && !game.over ? ' on' : ''}" data-p="${p}" aria-label="${NAMES[p]}: ${v} pistettä, ${s.left[p]} kulkijaa jäljellä"><canvas width="78" height="90"></canvas><b>${v}</b><small>${s.left[p]}${s.hermit && s.herm[p] ? ' + E' : ''} kädessä</small>${net ? `<em>${NAMES[p]}</em>` : ''}</button>`).join('');
+  $('seats').innerHTML = sc.map((v, p) => `<button class="seat${p === s.turn && !game.over ? ' on' : ''}" data-p="${p}" aria-label="${NAMES[p]}: ${v} pistettä, ${s.left[p]} kulkijaa jäljellä"><canvas width="78" height="90"></canvas><b>${v}</b><small>${s.left[p]}${s.hermit && s.herm[p] ? ' + A' : ''} kädessä</small>${net ? `<em>${NAMES[p]}</em>` : ''}</button>`).join('');
   $('seats').classList.toggle('net', !!net); if (net) $('seats').querySelectorAll('.seat').forEach((e, p) => e.classList.toggle('off', !net.room.players[p].on || net.room.players[p].sub || net.room.players[p].left));
   $('seats').querySelectorAll('canvas').forEach((c, p) => ART.folk(c.getContext('2d'), 39, 44, 74, p, { flat: 1 }));
   $('seats').classList.toggle('many', s.np > 3);
-  $('seats').querySelectorAll('small').forEach((e, p) => e.innerHTML = `<svg width="11" height="13" viewBox="0 0 11 13" aria-hidden="true"><path fill="currentColor" d="M5.500 0a2.700 2.700 0 0 1 1.600 4.900c.4 3 2.900 3.300 2.900 6.600 0 2-9 2-9 0 0-3.300 2.500-3.600 2.900-6.600A2.700 2.700 0 0 1 5.500 0z"/></svg>${s.left[p]}${s.hermit && s.herm[p] ? '+E' : ''}`);
+  $('seats').querySelectorAll('small').forEach((e, p) => e.innerHTML = `<svg width="11" height="13" viewBox="0 0 11 13" aria-hidden="true"><path fill="currentColor" d="M5.500 0a2.700 2.700 0 0 1 1.600 4.900c.4 3 2.900 3.300 2.900 6.600 0 2-9 2-9 0 0-3.300 2.500-3.600 2.900-6.600A2.700 2.700 0 0 1 5.500 0z"/></svg>${s.left[p]}${s.hermit && s.herm[p] ? '+A' : ''}`);
 }
 $('seats').onclick = e => { const b = e.target.closest('.seat'); if (!b) return; const p = +b.dataset.p, n = net ? NAMES[p] + (net.room.players[p].bot || net.room.players[p].left || net.room.players[p].sub ? ' (tietokone)' : net.room.players[p].on ? '' : ' (poissa)') : p ? `${NAMES[p]} (${LEVELS[game.lv[p - 1]].toLowerCase()})` : 'Sinä'; pill(`${n}: ${S().score[p]} p, ${S().left[p]} kulkijaa kädessä`); };
 let pillT = 0;
@@ -160,7 +165,7 @@ async function turn() {
   const id = run; hud(); saveGame();
   if (game.over) return finish();
   if (S().turn === me) return mine();
-  phase = 'bot'; V.slots = null; V.sel = null; V.pulse = false; V.fits = null; V.ghosts = null; dock();
+  document.title = 'Ruskamaa'; phase = 'bot'; V.slots = null; V.sel = null; V.pulse = false; V.fits = null; V.ghosts = null; dock();
   if (net) return; // siirto tulee palvelimelta
   const p = S().turn, t0 = performance.now(), g = X.think(S(), game.drawn, p, game.lv[p - 1], game.ai);
   let r = g.next();
@@ -172,7 +177,7 @@ async function turn() {
 }
 function mine() {
   phase = 'mine'; handR = 0; hintLv = 0; brain = null; V.ghosts = null; V.look = null;
-  legal = X.placements(S(), game.drawn); setSlots(); setSel(null); snd('turn'); dock();
+  legal = X.placements(S(), game.drawn); setSlots(); setSel(null); snd(net ? 'oma' : 'turn'); if (net) { document.title = 'Sinun vuorosi – Ruskamaa'; navigator.vibrate?.(120); } dock();
   if (game.coach) thinkAhead();
   // Jos suurin osa paikoista jää ruudun ulkopuolelle, näytä koko lauta
   const i = inset(), seen = V.slots.filter(s => { const q = toS(s.x + .5, s.y + .5); return q[0] > 0 && q[0] < W && q[1] > i.t && q[1] < H - i.b; }).length;
@@ -223,35 +228,37 @@ function inspect(x, y, wx, wy) {
   const f = find(c.sf[j]); X.analyse(V.S); V.look = f; dirty = true;
   const own = f.ps.length ? f.w.map((n, q) => n ? `${NAMES[q]} ${n}` : '').filter(Boolean).join(', ') : 'vapaa';
   let t = K.ALUE[f.k][0]; t = t[0].toUpperCase() + t.slice(1);
+  const arms = f.k === C ? V.S.cells.slice(0, V.S.nc).filter(q => T[q.t].a && q.sf.some((z, i) => T[q.t].segs[i].sh && find(z) === f)).map(q => ART.ARMS[ART.armOf(q.t, copyOf(V.S, q.t, q))]) : [];
   if (f.k === F) { const s = new Set(f.adj.map(find)); let n = 0; s.forEach(q => q.done && n++); t += ` (${own}): ${n} valmista linnaketta = ${n * 3} p`; }
   else if (f.done) t += ': valmis'; else if (f.k >= M) t += ` (${own}): ${f.n}/9`;
   else t += ` (${own}): ${f.k === C ? f.tl.length + f.sh : f.tl.length} p, auki ${f.sl.length}` + (game.coach || lesson ? `, valmistuu ${K.pct(f.p)}` : '');
+  if (arms.length) t += `. ${arms.length > 1 ? 'Vaakunat' : 'Vaakuna'}: ${arms.join(', ')}`;
   pill(t, '', 4200);
 }
 
-const SPOT = { [C]: 'Linnake', [R]: 'Tie', [F]: 'Pelto', [M]: 'Kirkko', [G]: 'Marjamaa' };
+const SPOT = { [C]: 'Linnake', [R]: 'Tie', [F]: 'Pelto', [M]: 'Kirkko', [G]: 'Leikkipuisto' };
 function dock() {
   const my = phase === 'mine', sel = V.sel;
   $('play').hidden = !(my || phase === 'bot'); $('tools').hidden = !(my || phase === 'bot');
   if (!$('play').hidden) {
     const h = $('hand').getContext('2d'); h.clearRect(0, 0, 228, 228);
-    if (game.drawn != null) h.drawImage(ART.sprite(game.drawn, my ? handR : 0, 228, S().hermit), 0, 0);
+    if (game.drawn != null) h.drawImage(ART.sprite(game.drawn, my ? handR : 0, 228, S().hermit, copyOf(S(), game.drawn)), 0, 0);
     $('hand').style.opacity = my ? 1 : .55;
     $('say').textContent = my ? (sel ? (sel.spots.length ? 'Aseta kulkija tai jätä ilman' : 'Tähän ei voi asettaa kulkijaa') : 'Sinun vuorosi') : waitText();
     $('acts').style.visibility = my ? 'visible' : 'hidden';
-    $('ok').disabled = !sel; $('ok').textContent = !sel ? 'Valitse paikka' : sel.pick ? (sel.pick.recall ? 'Kutsu erakko' : 'Laatta + kulkija') : 'Aseta laatta';
+    $('ok').disabled = !sel; $('ok').textContent = !sel ? 'Valitse paikka' : sel.pick ? (sel.pick.recall ? 'Kutsu apostoli' : 'Laatta + kulkija') : 'Aseta laatta';
     }
   const pk = $('picks'); pk.hidden = !(my && sel && (sel.spots.length || sel.recalls));
   if (!pk.hidden) {
     const all = [null, ...(sel.recalls ? [sel.recalls] : []), ...sel.spots];
-    pk.innerHTML = all.map((s, i) => `<button data-i="${i}" class="${sel.pick === s ? 'on' : ''}" aria-pressed="${sel.pick === s}">${s ? '<canvas width="72" height="84"></canvas>' : ''}<span>${!s ? 'Ei kulkijaa' : s.recall ? 'Kutsu erakko' : (s.h ? 'Erakko: ' : '') + SPOT[s.k]}<small>${!s ? 'säästä käteen' : s.recall ? `+${find(S().hermAt[me].sf[S().hermAt[me].pc.seg]).n} p nyt` : s.k === F ? `${s.done} valmista linnaa` : s.k >= M ? `${s.n}/9` : s.open === 0 ? 'valmistuu heti' : s.n + (s.n === 1 ? ' laatta' : ' laattaa')}</small></span></button>`).join('');
+    pk.innerHTML = all.map((s, i) => `<button data-i="${i}" class="${sel.pick === s ? 'on' : ''}" aria-pressed="${sel.pick === s}">${s ? '<canvas width="72" height="84"></canvas>' : ''}<span>${!s ? 'Ei kulkijaa' : s.recall ? 'Kutsu apostoli' : (s.h ? 'Apostoli: ' : '') + SPOT[s.k]}<small>${!s ? 'säästä käteen' : s.recall ? `+${find(S().hermAt[me].sf[S().hermAt[me].pc.seg]).n} p nyt` : s.k === F ? `${s.done} valmista linnaa` : s.k >= M ? `${s.n}/9` : s.open === 0 ? 'valmistuu heti' : s.n + (s.n === 1 ? ' laatta' : ' laattaa')}</small></span></button>`).join('');
     pk.querySelectorAll('canvas').forEach((c, i) => { const s = all[i + 1]; ART.folk(c.getContext('2d'), 36, 42, s.k === F ? 60 : 68, me, { flat: 1, lie: s.k === F, herm: s.h || s.recall }); });
     pk.onclick = e => { const b = e.target.closest('button'); if (!b) return; sel.pick = all[+b.dataset.i]; snd('folk'); dirty = true; dock(); };
   }
   if (!$('tools').hidden) {
     $('tools').innerHTML = (game.coach && my ? `<button id="tHint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21.5h4M8 14.5a6 6 0 1 1 8 0c-.7.7-1 1.500-1 3.500H9c0-2-.3-2.800-1-3.500z"/></svg>Vihje${hintLv ? ` ${Math.min(3, hintLv + 1)}/3` : ''}</button>` : '') +
       `<button id="tFit" class="${showFits ? 'on' : ''}" aria-pressed="${showFits}">Sopivuus</button><button id="tBag">Pussi ${game.tilesLeft()}</button>`;
-    if (net && !my) { const q = net.room.players[S().turn], mine = net.room.players[me]; if (S().turn === me && mine.sub) $('tools').insertAdjacentHTML('afterbegin', '<button id="tBack">Pelaan itse</button>'); else if (q && !q.bot && !q.left && !q.sub && (!q.on || net.slow)) $('tools').insertAdjacentHTML('afterbegin', '<button id="tSub">Tietokone tuuraa</button>'); if ($('tSub')) $('tSub').onclick = () => act('sijainen'); if ($('tBack')) $('tBack').onclick = () => act('palaa'); }
+    if (net && !my) { const q = net.room.players[S().turn], mine = net.room.players[me]; if (S().turn === me && mine.sub) $('tools').insertAdjacentHTML('afterbegin', '<button id="tBack">Pelaan itse</button>'); else if (q && !q.bot && !q.left && !q.sub && !net.room.cfg.time && (!q.on || net.slow)) $('tools').insertAdjacentHTML('afterbegin', '<button id="tSub">Tietokone tuuraa</button>'); if ($('tSub')) $('tSub').onclick = () => act('sijainen'); if ($('tBack')) $('tBack').onclick = () => act('palaa'); }
     if ($('tHint')) $('tHint').onclick = hint;
     $('tFit').onclick = () => { showFits = !showFits; fits(); dock(); if (showFits) pill('Luku kertoo, moniko pussin laatta sopii aukkoon', '', 3200); };
     $('tBag').onclick = bagSheet;
@@ -293,6 +300,16 @@ async function drive(g, id, budget = 9) { // generaattori viipaleina, jotta kosk
 }
 const copy = drop => { const d = game.save(); return X.Game.load({ cfg: d.cfg, log: drop ? d.log.slice(0, -drop) : d.log.slice() }); };
 function thinkAhead() { const id = run, g = copy(0), b = brain = { g, res: null }; b.job = drive(K.evaluate(g.S, g.drawn, 0), id, 6).then(r => { b.res = r; return r; }); }
+/* Vuorokello */
+const left = ms => { const q = Math.max(0, Math.ceil(ms / 1000)); return q >= 86400 ? `${Math.floor(q / 86400)} vrk ${Math.floor(q % 86400 / 3600)} t` : q >= 3600 ? `${Math.floor(q / 3600)} t ${Math.floor(q % 3600 / 60)} min` : `${Math.floor(q / 60)}:${String(q % 60).padStart(2, '0')}`; };
+let tick = -1;
+function clock() {
+  const e = $('clock'), on = net && game && !game.over && net.dl && !$('play').hidden; e.hidden = !on; if (!on) return;
+  const ms = net.dl - Date.now(), q = Math.ceil(ms / 1000), low = ms < Math.min(15000, net.room.cfg.time * 300); e.textContent = left(ms); e.className = low ? 'low' : '';
+  if (low && q !== tick && q > 0 && q <= 10 && phase === 'mine') snd('kello'); tick = q;
+}
+setInterval(clock, 250);
+const TIMES = [[30, '30 sekuntia'], [60, '1 minuutti'], [120, '2 minuuttia'], [180, '3 minuuttia'], [300, '5 minuuttia'], [600, '10 minuuttia'], [3600, '1 tunti'], [10800, '3 tuntia'], [43200, '12 tuntia'], [86400, '1 vuorokausi'], [172800, '2 vuorokautta'], [259200, '3 vuorokautta'], [604800, '7 vuorokautta']];
 async function commit(mv) {
   if (net) return netCommit(mv);
   const id = run, b = brain; phase = 'busy'; V.sel = null; V.slots = null; V.ghosts = null; V.marks = null; V.pulse = false; $('coach').hidden = true; $('ok').disabled = true;
@@ -359,7 +376,7 @@ async function finish() {
 }
 function endSheet() {
   const s = S(), mx = Math.max(...s.score), w = s.score.map((v, i) => v === mx ? i : -1).filter(i => i >= 0), st = game.stats;
-  const rows = [['Linnakkeet', 'city'], ['Tiet', 'road'], ['Kirkot', 'circle'], ...(s.hermit ? [['Marjamaat', 'berry']] : []), ...(s.farm ? [['Pellot', 'field']] : [])];
+  const rows = [['Linnakkeet', 'city'], ['Tiet', 'road'], ['Kirkot', 'circle'], ...(s.hermit ? [['Leikkipuistot', 'berry']] : []), ...(s.farm ? [['Pellot', 'field']] : [])];
   const tot = reviews.reduce((a, r) => a + r.loss, 0), by = {}; for (const r of reviews) by[r.theme] = (by[r.theme] || 0) + r.loss;
   const worst = [...reviews].filter(r => r.loss > 1.8).sort((a, b) => b.loss - a.loss).slice(0, 4), th = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
   sheet(`<h2>${w.includes(me) ? (w.length > 1 ? 'Jaettu voitto' : 'Voitit pelin!') : w.length > 1 ? `${w.map(i => NAMES[i]).join(' ja ')} voittivat` : `${NAMES[w[0]]} voitti`}</h2>
@@ -395,7 +412,7 @@ function startLesson(l, i) {
   $('home').hidden = true; $('hud').hidden = $('dock').hidden = false; V = { S: g.S, last: [] }; anims.length = 0; hud(); dock();
   const rnd = X.rng(g.cfg.seed + l.log.length), o = [l.best, ...l.dec].map((m, q) => ({ ...slim(m), v: m.v, raw: m.raw, ok: q === 0 })); for (let q = 2; q > 0; q--) { const j = Math.floor(rnd() * (q + 1)); [o[q], o[j]] = [o[j], o[q]]; }
   let cur = 0, ans = -1; const el = $('coach'), L = ['A', 'B', 'C'];
-  const what = m => (m.recall ? 'Kutsu erakko takaisin' : m.seg < 0 ? 'Laatta ilman kulkijaa' : `${m.h ? 'Erakko' : 'Kulkija'}: ${SPOT[T[m.t].segs[m.seg].k].toLowerCase()}`);
+  const what = m => (m.recall ? 'Kutsu apostoli takaisin' : m.seg < 0 ? 'Laatta ilman kulkijaa' : `${m.h ? 'Apostoli' : 'Kulkija'}: ${SPOT[T[m.t].segs[m.seg].k].toLowerCase()}`);
   const paint = () => {
     V.ghosts = [{ ...o[cur], col: ans < 0 ? '#ff8a24' : o[cur].ok ? '#a9d35f' : '#ff8f7a', tag: L[cur] }]; dirty = true; el.hidden = false;
     const e = ans < 0 ? null : K.explain(g.S, o[cur], 0, NAMES), b = o.find(m => m.ok), th = K.THEME[l.theme], done = ans >= 0;
@@ -427,14 +444,14 @@ function bagSheet() {
   $('sheet').querySelectorAll('.bag canvas').forEach(c => c.getContext('2d').drawImage(ART.sprite(+c.dataset.t, 0, 160, s.hermit), 0, 0)); $('bx').onclick = closeSheet;
 }
 function menu() {
-  sheet(`<h2>Valikko</h2><div class="list"><button class="alt" id="mFit">Näytä koko lauta</button><button class="alt" id="mPts">Pisteytys lyhyesti</button>${lesson || net ? '' : `<button class="alt" id="mCo">Valmentaja: ${game.coach ? 'päällä' : 'pois'}</button>`}${net ? `<button class="alt" id="mInv">Pelin koodi ${net.code}</button>` : ''}<button class="alt" id="mSp">Vastustajien tahti: ${opt.fast ? 'nopea' : 'rauhallinen'}</button><button class="alt" id="mSn">Äänet: ${opt.sound ? 'päällä' : 'pois'}</button><button class="alt" id="mHome">${lesson ? 'Alkuvalikko' : net ? 'Poistu pelistä' : 'Tallenna ja poistu'}</button><button class="go" id="mX">Jatka</button></div>`);
+  sheet(`<h2>Valikko</h2><div class="list"><button class="alt" id="mFit">Näytä koko lauta</button><button class="alt" id="mPts">Pisteytys lyhyesti</button>${lesson || net ? '' : `<button class="alt" id="mCo">Valmentaja: ${game.coach ? 'päällä' : 'pois'}</button>`}${net ? `<button class="alt" id="mInv">Pelin koodi ${net.code}</button><button class="alt" id="mPush">${pushText()}</button>` : ''}<button class="alt" id="mSp">Vastustajien tahti: ${opt.fast ? 'nopea' : 'rauhallinen'}</button><button class="alt" id="mSn">Äänet: ${opt.sound ? 'päällä' : 'pois'}</button><button class="alt" id="mHome">${lesson ? 'Alkuvalikko' : net ? 'Poistu pelistä' : 'Tallenna ja poistu'}</button><button class="go" id="mX">Jatka</button></div>`);
   $('mFit').onclick = () => { closeSheet(); fit(); }; $('mPts').onclick = rules; $('mX').onclick = closeSheet;
   if ($('mCo')) $('mCo').onclick = () => { game.coach = opt.coach = !game.coach; keep(); saveGame(); if (game.coach && phase === 'mine') thinkAhead(); if (!game.coach) $('coach').hidden = phase !== 'over'; if (phase === 'mine') dock(); menu(); };
-  $('mSp').onclick = () => { opt.fast = !opt.fast; keep(); menu(); }; $('mSn').onclick = () => { opt.sound = !opt.sound; keep(); menu(); }; $('mHome').onclick = net ? leaveAsk : home; if ($('mInv')) $('mInv').onclick = invite;
+  $('mSp').onclick = () => { opt.fast = !opt.fast; keep(); menu(); }; $('mSn').onclick = () => { opt.sound = !opt.sound; keep(); menu(); }; $('mHome').onclick = net ? leaveAsk : home; if ($('mInv')) { $('mInv').onclick = invite; $('mPush').onclick = pushToggle; }
 }
 function rules() {
-  sheet(`<h2>Pisteytys lyhyesti</h2><table><thead><tr><th>Alue</th><th>Valmis</th><th>Lopussa kesken</th></tr></thead><tbody><tr><td>Linnake, laatta</td><td>2 p</td><td>1 p</td></tr><tr><td>Linnake, aitta</td><td>+2 p</td><td>+1 p</td></tr><tr><td>Tie, laatta</td><td>1 p</td><td>1 p</td></tr><tr><td>Kirkko</td><td>9 p</td><td>1 p / laatta</td></tr><tr><td>Marjamaa</td><td>9 p</td><td>1 p / laatta</td></tr><tr><td>Pelto, valmis linnake</td><td>–</td><td>3 p</td></tr></tbody></table>
-  <p style="margin-top:14px">Pisteet saa se, jolla on alueella eniten kulkijoita. Tasatilanteessa kaikki saavat täydet pisteet. Marjamaalle pääsee vain erakko, ja erakon saa kutsua pois vuorolla, jolla ei aseta kulkijaa.</p><p>Napauta mitä tahansa aluetta laudalla, niin näet sen omistajan ja koon.</p><div class="stack2"><button class="go" id="rx">Sulje</button></div>`); $('rx').onclick = closeSheet;
+  sheet(`<h2>Pisteytys lyhyesti</h2><table><thead><tr><th>Alue</th><th>Valmis</th><th>Lopussa kesken</th></tr></thead><tbody><tr><td>Linnake, laatta</td><td>2 p</td><td>1 p</td></tr><tr><td>Linnake, vaakuna</td><td>+2 p</td><td>+1 p</td></tr><tr><td>Tie, laatta</td><td>1 p</td><td>1 p</td></tr><tr><td>Kirkko</td><td>9 p</td><td>1 p / laatta</td></tr><tr><td>Leikkipuisto</td><td>9 p</td><td>1 p / laatta</td></tr><tr><td>Pelto, valmis linnake</td><td>–</td><td>3 p</td></tr></tbody></table>
+  <p style="margin-top:14px">Pisteet saa se, jolla on alueella eniten kulkijoita. Tasatilanteessa kaikki saavat täydet pisteet. Leikkipuistoon pääsee vain apostoli, ja apostolin saa kutsua pois vuorolla, jolla ei aseta kulkijaa.</p><p>Napauta mitä tahansa aluetta laudalla, niin näet sen omistajan ja koon.</p><div class="stack2"><button class="go" id="rx">Sulje</button></div>`); $('rx').onclick = closeSheet;
 }
 $('menuB').onclick = menu;
 
@@ -456,20 +473,22 @@ function waitText() {
 }
 function connect(code, token) {
   if (net) hangUp(); solo();
-  net = { code, token, room: null, q: [], es: null, down: false, last: Date.now(), slow: false }; mem.set('net', { code, token }); history.replaceState(null, '', '?peli=' + code); dial();
+  net = { code, token, room: null, q: [], es: null, down: false, last: Date.now(), slow: false, dl: 0 }; mem.set('games', [{ code, token }, ...games().filter(g => g.code !== code)].slice(0, 12)); history.replaceState(null, '', '?peli=' + code); dial();
   sheet(`<h2>Yhdistän peliin ${code}…</h2><div class="stack2"><button class="alt" id="nx">Peru</button></div>`, false); $('nx').onclick = () => { hangUp(); home(); };
 }
 function dial() {
   const n = net; if (!n) return; clearTimeout(n.re); if (n.es) n.es.close(); n.last = Date.now();
-  const es = n.es = new EventSource(`${API}virta?k=${n.code}&t=${n.token}`), on = (k, f) => es.addEventListener(k, e => { if (net !== n || n.es !== es) return; n.last = Date.now(); if (n.down) { n.down = false; if (game && !$('dock').hidden) dock(); } f(JSON.parse(e.data)); });
+  const es = n.es = new EventSource(`${API}virta?k=${n.code}&t=${n.token}${document.hidden ? '&h=1' : ''}`), n0 = (n.halt = false), on = (k, f) => es.addEventListener(k, e => { if (net !== n || n.es !== es) return; n.last = Date.now(); if (n.down) { n.down = false; if (game && !$('dock').hidden) dock(); } f(JSON.parse(e.data)); });
   on('pulssi', () => {}); on('tila', gotState); on('huone', gotRoom); on('siirto', gotMove);
-  on('loppu', d => { mem.set('net', null); hangUp(); home(); pill(d.m, 'gd', 4000); });
+  on('korvattu', () => { n.halt = true; es.close(); clearTimeout(n.re); pill('Peli on auki toisessa ikkunassa', '', 6000); });
+  on('loppu', d => { forget(n.code); hangUp(); home(); pill(d.m, 'gd', 4000); });
   es.onerror = () => { if (net !== n || n.es !== es) return; es.close(); n.down = true; if (game && phase === 'bot') dock(); clearTimeout(n.re); n.re = setTimeout(dial, 2500); };
 }
-function hangUp() { const n = net; if (!n) return; net = null; me = 0; clearTimeout(n.re); clearTimeout(n.slowT); if (n.es) n.es.close(); run++; game = null; history.replaceState(null, '', location.pathname); }
-function setRoom(r) { net.room = r; r.players.forEach(p => p.name = safe(p.name)); NAMES = r.players.map((p, i) => i === me ? 'Sinä' : p.name); }
+function hangUp() { const n = net; if (!n) return; net = null; me = 0; clearTimeout(n.re); clearTimeout(n.slowT); if (n.es) n.es.close(); run++; game = null; history.replaceState(null, '', location.pathname); document.title = 'Ruskamaa'; }
+const games = () => mem.get('games', []), forget = c => mem.set('games', games().filter(g => g.code !== c)), due = ms => { net.dl = ms == null ? 0 : Date.now() + ms; };
+function setRoom(r) { net.room = r; due(r.jaa); r.players.forEach(p => p.name = safe(p.name)); NAMES = r.players.map((p, i) => i === me ? 'Sinä' : p.name); }
 function gotState(d) {
-  me = d.me; setRoom(d.room);
+  me = d.me; setRoom(d.room); if (opt.push && !net.pushed) { net.pushed = 1; syncPush(); }
   if (!d.game) { game = null; return lobby(); }
   const g = d.game, same = game && net.gid === g.gid && !lesson, miss = same ? g.log.length - game.log.length : -1;
   if (same && miss >= 0 && miss <= g.cfg.np) { // jatka siitä mihin jäätiin
@@ -479,13 +498,14 @@ function gotState(d) {
   net.gid = g.gid; net.q = []; lesson = null; reviews = []; game = X.Game.load({ cfg: { ...g.cfg, feed: g.feed }, log: g.log }); game.coach = false; game.lv = []; enter();
 }
 function gotRoom(r) { setRoom(r); if (!r.started) return lobby(); if (!game) return; hud(); if (!$('dock').hidden && phase !== 'over') dock(); if (phase === 'over' && game.shown && !$('veil').hidden && $('eBoard')) endSheet(); }
-function gotMove(d) { if (!game || d.gid !== net.gid) return; net.q.push(d); pump(); }
+function gotMove(d) { if (!game || d.gid !== net.gid) return; due(d.jaa); net.q.push(d); pump(); }
 async function pump() {
   if (!net || net.pump === run) return; const n = net, id = n.pump = run;
   while (net === n && id === run && n.q.length) {
-    const { i, m: [r, x, y, seg, h, recall], d } = n.q.shift(); if (i < game.log.length) continue; if (i > game.log.length) { n.pump = -1; return dial(); }
+    const { i, m: [r, x, y, seg, h, recall], d, auto } = n.q.shift(), who = S().turn; if (i < game.log.length) continue; if (i > game.log.length) { n.pump = -1; return dial(); }
     game.cfg.feed[i + 1] = d; phase = 'busy'; V.sel = null; V.slots = null; V.ghosts = null; V.pulse = false; V.fits = null; $('picks').hidden = true;
     await play({ r, x, y, seg, h: !!h, recall: !!recall }, id); if (id !== run) return; hud();
+    if (auto) pill(who === me ? 'Aikasi loppui, tietokone siirsi puolestasi' : `Pelaajan ${NAMES[who]} aika loppui, tietokone siirsi`, '', 3600);
   }
   if (net !== n || id !== run) return; n.pump = -1; n.slow = false; clearTimeout(n.slowT); n.slowT = setTimeout(() => { if (net === n) { n.slow = true; if (phase === 'bot') dock(); } }, 121e3); turn();
 }
@@ -497,11 +517,15 @@ function lobby() {
   const r = net.room, host = r.players[me].host, n = r.players.length; run++; phase = 'lobby'; game = null; $('home').hidden = false; $('hud').hidden = $('dock').hidden = $('coach').hidden = true;
   const at = $('veil').hidden ? 0 : $('sheet').scrollTop, tg = (k, t) => `<button class="tog slim" aria-pressed="${!!r.cfg[k]}" data-k="${k}" ${host ? '' : 'disabled'}><b>${t}</b><i></i></button>`;
   sheet(`<h2>Peli kaverien kanssa</h2><div class="code"><span>Koodi</span><b>${r.code}</b></div><button class="go" id="lInv" style="width:100%">Kutsu kaverit</button>
-  <h3>Pelaajat ${n}/6</h3><div class="ppl">${r.players.map((p, i) => `<div class="${p.on ? '' : 'off'}"><canvas width="84" height="99"></canvas><span><b>${p.name}${i === me ? ' (sinä)' : ''}</b><small>${p.bot ? 'Tietokone' : !p.on ? 'Ei yhteyttä' : p.host ? 'Järjestäjä' : 'Mukana'}</small></span>${host && p.bot ? `<button class="alt" data-lv="${i}" aria-label="Vaihda pelaajan ${p.name} tasoa">${LEVELS[p.lv]}</button>` : ''}${host && i !== me ? `<button class="x" data-rm="${i}" aria-label="Poista ${p.name}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` : ''}</div>`).join('')}</div>
-  ${host && n < 6 ? '<button class="alt" id="lBot" style="width:100%;margin-top:9px">Lisää tietokone</button>' : ''}
-  <h3>Pelin asetukset</h3>${tg('river', 'Joki') + tg('hermit', 'Erakko') + tg('farm', 'Talonpojat') + tg('short', 'Lyhyt peli')}
+  <h3>Pelaajat ${n}/5</h3><div class="ppl">${r.players.map((p, i) => `<div class="${p.on ? '' : 'off'}"><canvas width="84" height="99"></canvas><span><b>${p.name}${i === me ? ' (sinä)' : ''}</b><small>${p.bot ? 'Tietokone' : !p.on ? 'Ei yhteyttä' : p.host ? 'Järjestäjä' : 'Mukana'}</small></span>${host && p.bot ? `<button class="alt" data-lv="${i}" aria-label="Vaihda pelaajan ${p.name} tasoa">${LEVELS[p.lv]}</button>` : ''}${host && i !== me ? `<button class="x" data-rm="${i}" aria-label="Poista ${p.name}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` : ''}</div>`).join('')}</div>
+  ${host && n < 5 ? '<button class="alt" id="lBot" style="width:100%;margin-top:9px">Lisää tietokone</button>' : ''}
+  <h3>Pelin asetukset</h3>${tg('river', 'Joki') + tg('hermit', 'Apostoli') + tg('farm', 'Talonpojat') + tg('short', 'Lyhyt peli')}
+  <button class="tog slim" aria-pressed="${!!r.cfg.time}" id="lTime" ${host ? '' : 'disabled'}><span><b>Ajastettu</b><small>${r.cfg.time ? 'Kun aika loppuu, tietokone siirtää puolestasi.' : 'Miettimisaikaa ei ole rajattu.'}</small></span><i></i></button>
+  ${r.cfg.time ? `<label class="pick">Aikaa siirtoon<select id="lSel" ${host ? '' : 'disabled'}>${TIMES.map(([v, t]) => `<option value="${v}" ${v === r.cfg.time ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
+  <button class="alt" id="lPush" style="width:100%;margin-top:12px">${pushText()}</button>
   <div class="stack2">${host ? `<button class="go" id="lGo" ${n < 2 ? 'disabled' : ''}>${n < 2 ? 'Odotetaan kavereita' : `Aloita ${n} pelaajalla`}</button>` : '<p class="tip">Järjestäjä aloittaa pelin, kun kaikki ovat mukana.</p>'}<button class="alt" id="lX">Poistu</button></div>`, false);
   const q = $('sheet'); q.scrollTop = at; q.querySelectorAll('.ppl canvas').forEach((c, p) => ART.folk(c.getContext('2d'), 42, 48, 80, p, { flat: 1 }));
+  $('lPush').onclick = pushToggle; $('lTime').onclick = () => act('asetus', { k: 'time', v: r.cfg.time ? 0 : opt.lastTime || 60 }); if ($('lSel')) $('lSel').onchange = e => { opt.lastTime = +e.target.value; keep(); act('asetus', { k: 'time', v: opt.lastTime }); };
   $('lInv').onclick = invite; $('lX').onclick = leave; if ($('lBot')) $('lBot').onclick = () => act('botti'); if ($('lGo')) $('lGo').onclick = () => { snd('tile'); act('aloita'); };
   q.querySelectorAll('[data-k]').forEach(b => b.onclick = () => act('asetus', { k: b.dataset.k, v: !r.cfg[b.dataset.k] })); q.querySelectorAll('[data-lv]').forEach(b => b.onclick = () => act('taso', { i: +b.dataset.lv }));
   q.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => act('poista', { i: +b.dataset.rm, name: r.players[+b.dataset.rm].name }));
@@ -510,10 +534,10 @@ async function invite() {
   const url = location.origin + location.pathname + '?peli=' + net.code, text = `Tule pelaamaan Ruskamaata! Koodi ${net.code}`;
   try { if (navigator.share) return await navigator.share({ title: 'Ruskamaa', text, url }); await navigator.clipboard.writeText(url); pill('Linkki kopioitu'); } catch (e) { if (e.name !== 'AbortError') pill('Koodi on ' + net.code, '', 5000); }
 }
-async function leave() { const n = net; await act('poistu'); if (net === n) { mem.set('net', null); hangUp(); } home(); }
+async function leave() { const n = net; await act('poistu'); if (net === n) { forget(n.code); hangUp(); } home(); }
 function leaveAsk() {
   if (game && game.over) return leave();
-  sheet(`<h2>Poistutaanko pelistä?</h2><p>Jos tulet kohta takaisin, valitse tauko. Paikkasi säilyy. Jos poistut kokonaan, tietokone pelaa pelisi loppuun.</p><div class="stack2"><button class="go" id="qS">Jatka pelaamista</button><button class="alt" id="qP">Tauko, palaan pian</button><button class="alt" id="qL">Poistu kokonaan</button></div>`);
+  sheet(`<h2>Poistutaanko pelistä?</h2><p>Alkuvalikosta pääset takaisin tähän peliin milloin vain. Jos luovutat, tietokone pelaa pelisi loppuun.</p><div class="stack2"><button class="go" id="qS">Jatka pelaamista</button><button class="alt" id="qP">Alkuvalikkoon, jatkan myöhemmin</button><button class="alt" id="qL">Luovuta ja poistu</button></div>`);
   $('qS').onclick = closeSheet; $('qP').onclick = () => { hangUp(); home(); }; $('qL').onclick = leave;
 }
 function nameSheet(code) { // code = null: uusi peli, '' = kysy koodi
@@ -523,14 +547,58 @@ function nameSheet(code) { // code = null: uusi peli, '' = kysy koodi
   $('nf').onsubmit = async e => {
     e.preventDefault(); const name = $('nn').value.trim(), c = make ? '' : $('nc').value.trim().toUpperCase(), b = $('nf').querySelector('.go'); if (!name) { $('ne').textContent = 'Kirjoita nimesi'; return $('nn').focus(); }
     b.disabled = true; mem.set('name', name);
-    try { const d = await post(make ? 'uusi' : 'liity', make ? { name, river: opt.river, hermit: opt.hermit, farm: opt.farm, short: opt.short } : { name, code: c }); document.activeElement.blur(); connect(d.code, d.token); } catch (x) { if ($('ne')) $('ne').textContent = x.message; b.disabled = false; }
+    try { const d = await post(make ? 'uusi' : 'liity', make ? { name, river: opt.river, hermit: opt.hermit, farm: opt.farm, short: opt.short, time: 0 } : { name, code: c }); document.activeElement.blur(); connect(d.code, d.token); } catch (x) { if ($('ne')) $('ne').textContent = x.message; b.disabled = false; }
   };
 }
-function netButtons() { const d = mem.get('net', null); $('nBack').hidden = !d; if (d) $('nBack').textContent = 'Palaa peliin ' + safe(d.code); }
-$('nNew').onclick = () => nameSheet(null); $('nJoin').onclick = () => nameSheet(''); $('nBack').onclick = () => { const d = mem.get('net', null); if (d) connect(d.code, d.token); };
-function netBoot() { const c = (new URLSearchParams(location.search).get('peli') || '').toUpperCase(), d = mem.get('net', null); netButtons(); if (!c) return; d && d.code === c ? connect(d.code, d.token) : nameSheet(c); }
-const wake = () => { if (net && document.visibilityState === 'visible' && (net.down || Date.now() - net.last > 20000)) dial(); };
-document.addEventListener('visibilitychange', wake); addEventListener('online', wake); setInterval(() => { if (net && Date.now() - net.last > 40000) dial(); }, 5000);
+async function netButtons() { // omat kesken olevat pelit
+  const el = $('nList'), g = games(); if (!g.length) return el.innerHTML = '';
+  const line = (c, a, b, hot) => `<button class="mine${hot ? ' hot' : ''}" data-c="${c}"><b>${a}</b><small>${b}</small></button>`;
+  if (!el.children.length) el.innerHTML = g.map(z => line(safe(z.code), 'Peli ' + safe(z.code), 'Haen tilannetta…')).join('');
+  let r; try { r = (await post('omat', { g })).g; } catch { return el.innerHTML = g.map(z => line(safe(z.code), 'Peli ' + safe(z.code), 'Ei yhteyttä')).join(''); }
+  if (net) return; const gone = g.filter((z, i) => !r[i]).map(z => z.code); if (gone.length) mem.set('games', games().filter(z => !gone.includes(z.code)));
+  const nm = t => String(t).replace(/[^\p{L}\p{N} _.,-]/gu, '');
+  el.innerHTML = r.filter(Boolean).sort((x, y) => (y.oma - x.oma) || (x.ohi - y.ohi)).map(z => line(safe(z.code), nm(z.muut) || 'Peli ' + safe(z.code), z.ohi ? 'Päättynyt, katso tulokset' : !z.alkanut ? 'Odottaa aloitusta' : (z.oma ? 'Sinun vuorosi' : `Vuorossa ${nm(z.vuoro)}`) + (z.jaa != null ? `, aikaa ${left(z.jaa)}` : ''), z.oma)).join('');
+}
+const openGame = c => { const d = games().find(g => g.code === c); if (d) connect(d.code, d.token); return !!d; };
+$('nList').onclick = e => { const b = e.target.closest('button'); if (b) openGame(b.dataset.c); };
+$('nNew').onclick = () => nameSheet(null); $('nJoin').onclick = () => nameSheet('');
+function netBoot() {
+  const old = mem.get('net', null); if (old && old.code) { mem.set('games', [old, ...games().filter(g => g.code !== old.code)]); mem.set('net', null); }
+  const u = new URLSearchParams(location.search), c = (u.get('peli') || '').toUpperCase(), t = u.get('avain'); if (!c) return netButtons();
+  if (openGame(c)) return; if (t) { const used = mem.get('used', []); if (!used.includes(t)) { mem.set('used', [t, ...used].slice(0, 20)); return connect(c, t); } history.replaceState(null, '', location.pathname); return netButtons(); }
+  netButtons(); nameSheet(c);
+}
+
+/* ---------- Ilmoitukset ---------- */
+const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1), asApp = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+const pushOn = () => opt.push && canPush && Notification.permission === 'granted', pushText = () => pushOn() ? 'Vuoroilmoitukset: päällä' : 'Ilmoita, kun on vuoroni';
+async function pushSub() {
+  const reg = await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready;
+  const k = (await (await fetch(API + 'avain')).json()).avain, raw = Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), o = { userVisibleOnly: true, applicationServerKey: raw };
+  const cur = await reg.pushManager.getSubscription(); if (cur) { const a = new Uint8Array(cur.options.applicationServerKey || []); if (a.length === raw.length && a.every((v, i) => v === raw[i])) return cur; await cur.unsubscribe(); }
+  return reg.pushManager.subscribe(o);
+}
+const pushAll = sub => Promise.all(games().map(g => post('teko', { code: g.code, token: g.token, a: 'ilmoitus', sub }).catch(() => 0)));
+async function syncPush() { if (!pushOn()) return; try { await act('ilmoitus', { sub: (await pushSub()).toJSON() }); } catch {} }
+async function pushToggle() {
+  const again = () => { if (phase === 'lobby') lobby(); else if (!$('veil').hidden) menu(); };
+  if (pushOn()) { opt.push = false; keep(); await pushAll(null); pill('Ilmoitukset pois päältä'); return again(); }
+  if (iOS && !asApp) return iosSheet();
+  if (!canPush) return pill('Tämä selain ei tue ilmoituksia. Kokeile Chromea tai Safaria.', '', 4500);
+  const p = await Notification.requestPermission(); if (p !== 'granted') return pill('Ilmoitukset on estetty. Salli ne selaimen tai puhelimen asetuksista.', 'gd', 5000);
+  pill('Kytken ilmoituksia…'); try { const s = (await pushSub()).toJSON(); opt.push = true; keep(); await pushAll(s); pill('Saat ilmoituksen, kun on vuorosi', '', 3200); } catch { pill('Ilmoitusten kytkeminen ei onnistunut', 'gd', 4000); }
+  again();
+}
+function iosSheet() { // iPhonella ilmoitukset toimivat vain Koti-valikkoon lisätyssä pelissä; avain siirtää pelin mukana
+  if (net) history.replaceState(null, '', `?peli=${net.code}&avain=${net.token}`);
+  sheet(`<h2>Ilmoitukset iPhoneen</h2><p>iPhone sallii ilmoitukset vain, kun peli on Koti-valikossa.</p><ol class="steps"><li>Avaa tämä sivu Safarissa, jos olet muussa selaimessa.</li><li>Paina selaimen <b>Jaa</b>-painiketta.</li><li>Valitse <b>Lisää Koti-valikkoon</b>.</li><li>Avaa Ruskamaa uudesta kuvakkeesta ja paina <b>Ilmoita, kun on vuoroni</b>.</li></ol>${net ? '<p class="tip">Tämä peli siirtyy kuvakkeen mukana.</p>' : ''}<div class="stack2"><button class="go" id="iX">Selvä</button></div>`, false);
+  $('iX').onclick = () => { if (net) history.replaceState(null, '', '?peli=' + net.code); closeSheet(); if (net && phase === 'lobby') lobby(); };
+}
+if (canPush) navigator.serviceWorker.addEventListener('message', e => { const c = e.data && e.data.code; if (c && (!net || net.code !== c)) openGame(c); });
+document.addEventListener('visibilitychange', () => { if (net && !net.halt) fetch(API + 'teko', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code: net.code, token: net.token, a: 'nakyvissa', v: !document.hidden }) }).catch(() => 0); if (!net && phase === 'home' && !document.hidden) netButtons(); });
+const wake = () => { if (net && document.visibilityState === 'visible' && (net.halt || net.down || Date.now() - net.last > 20000)) dial(); };
+document.addEventListener('visibilitychange', wake); addEventListener('online', wake); setInterval(() => { if (net && !net.halt && Date.now() - net.last > 40000) dial(); }, 5000);
 
 /* ---------- Alkuvalikko ---------- */
 function home() {
@@ -541,7 +609,7 @@ function setup() {
   $('bots').innerHTML = BOTS.slice(0, opt.np - 1).map((n, i) => `<div class="bot"><canvas width="102" height="120"></canvas><b>${n}</b><div class="seg" role="group" aria-label="Pelaajan ${n} taso">${LEVELS.map((l, q) => `<button aria-pressed="${opt.lv[i] === q}" data-i="${i}" data-q="${q}">${l}</button>`).join('')}</div></div>`).join('');
   $('bots').querySelectorAll('canvas').forEach((c, i) => ART.folk(c.getContext('2d'), 51, 58, 100, i + 1, { flat: 1 }));
   const tog = (k, n, d) => `<button class="tog" aria-pressed="${opt[k]}" data-k="${k}"><canvas width="192" height="192"></canvas><span><b>${n}</b><small>${d}</small></span><i></i></button>`;
-  $('mods').innerHTML = tog('river', 'Joki', 'Peli alkaa 12 jokilaatalla, jotka levittävät laudan heti.') + tog('hermit', 'Erakko', 'Apotin tapaan toimiva erikoiskulkija: käy marjamailla ja kirkoissa, ja sen voi kutsua takaisin.') + tog('farm', 'Talonpojat', 'Pellolla makaava kulkija saa lopussa 3 p jokaisesta valmiista linnakkeesta.');
+  $('mods').innerHTML = tog('river', 'Joki', 'Peli alkaa 12 jokilaatalla, jotka levittävät laudan heti.') + tog('hermit', 'Apostoli', 'Erikoiskulkija, joka käy leikkipuistoissa ja kirkoissa. Sen voi kutsua takaisin.') + tog('farm', 'Talonpojat', 'Pellolla makaava kulkija saa lopussa 3 p jokaisesta valmiista linnakkeesta.');
   $('teach').innerHTML = tog('coach', 'Valmentaja', 'Arvioi jokaisen siirtosi, kertoo mistä ero parhaaseen syntyy ja antaa vihjeitä portaittain.');
   document.querySelectorAll('.tog canvas').forEach(c => {
     const k = c.closest('button').dataset.k, x = c.getContext('2d'), id = n => T.findIndex(d => d.id === n);
@@ -576,7 +644,7 @@ function hero() { // aito pelitilanne maisemana
 }
 
 /* ---------- Käynnistys ---------- */
-resize(); setup(); hero(); $('resume').hidden = !mem.get('game', null); requestAnimationFrame(draw); netBoot();
+resize(); setup(); hero(); $('resume').hidden = !mem.get('game', null); requestAnimationFrame(draw); netBoot(); ART.onload = () => { dirty = true; setup(); hero(); if (game && !$('dock').hidden) dock(); }; if (window.ART.ready) ART.onload();
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { dirty = true; });
 window.claude?.hot?.snapshot?.(() => ({ in: phase !== 'home' && !lesson && !!game && !game.over }));
 const boot = d => { if (d && d.in) { const g = mem.get('game', null); if (g) loadGame(g); } };

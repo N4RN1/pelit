@@ -4,8 +4,8 @@
 'use strict';
 const X = root.RM, { C, R, F, M, G, find, winners, NT } = X;
 
-const ALUE = { [C]: ['linnake', 'linnakkeen', 'linnaketta', 'linnakkeeseen'], [R]: ['tie', 'tien', 'tietä', 'tielle'], [M]: ['kirkko', 'kirkon', 'kirkkoa', 'kirkkoon'], [G]: ['marjamaa', 'marjamaan', 'marjamaata', 'marjamaalle'], [F]: ['pelto', 'pellon', 'peltoa', 'pellolle'] };
-const GEN = { Vilja: 'Viljan', Otso: 'Otson', Hilla: 'Hillan', Tuisku: 'Tuiskun' }, INTO = { [C]: 'linnakkeeseen', [R]: 'tiehen', [F]: 'peltoon', [M]: 'kirkkoon', [G]: 'marjamaahan' };
+const ALUE = { [C]: ['linnake', 'linnakkeen', 'linnaketta', 'linnakkeeseen'], [R]: ['tie', 'tien', 'tietä', 'tielle'], [M]: ['kirkko', 'kirkon', 'kirkkoa', 'kirkkoon'], [G]: ['leikkipuisto', 'leikkipuiston', 'leikkipuistoa', 'leikkipuistoon'], [F]: ['pelto', 'pellon', 'peltoa', 'pellolle'] };
+const GEN = { Vilja: 'Viljan', Otso: 'Otson', Hilla: 'Hillan', Tuisku: 'Tuiskun' }, INTO = { [C]: 'linnakkeeseen', [R]: 'tiehen', [F]: 'peltoon', [M]: 'kirkkoon', [G]: 'leikkipuistoon' };
 const num = (v, d = 1) => (Math.round(v * 10 ** d) / 10 ** d).toFixed(d).replace('.', ',').replace(/,0$/, '');
 const pct = v => Math.round(Math.max(0, Math.min(.99, v)) * 100) + ' %';
 const same = (a, b) => a.x === b.x && a.y === b.y && a.r === b.r && a.seg === b.seg && !!a.h === !!b.h && !!a.recall === !!b.recall;
@@ -30,8 +30,8 @@ const THEME = {
     p: 'Viimeinen kulkija kädessä on arvokas, koska ilman sitä et voi hyödyntää seuraavaa hyvää laattaa. Kahden pisteen tie ei ole sen arvoinen, jos kulkija jää sinne pitkäksi aikaa.' },
   place: { name: 'Laatta ilman kulkijaa', q: 'Kädessä ei ole kulkijaa. Kenelle tästä laatasta on hyötyä, ja kenelle siitä voisi olla haittaa?',
     p: 'Laatta tekee työtä ilman kulkijaakin: se voi tukkia vastustajan aukon, täyttää oman kirkon ympäristöä tai pitää omat aukkosi helppoina sulkea.' },
-  recall: { name: 'Erakon kutsuminen', q: 'Tuottaako erakkosi vielä uusia pisteitä siellä missä se on?',
-    p: 'Erakon saa kutsua takaisin milloin vain vuorolla, jolla ei aseta kulkijaa. Kun ympäriltä puuttuu enää hankalia ruutuja, pisteet kannattaa ottaa heti ja lähettää erakko uuteen paikkaan.' },
+  recall: { name: 'Apostolin kutsuminen', q: 'Tuottaako apostolisi vielä uusia pisteitä siellä missä se on?',
+    p: 'Apostolin saa kutsua takaisin milloin vain vuorolla, jolla ei aseta kulkijaa. Kun ympäriltä puuttuu enää hankalia ruutuja, pisteet kannattaa ottaa heti ja lähettää apostoli uuteen paikkaan.' },
 };
 
 /* Mitä siirto konkreettisesti tekee */
@@ -81,7 +81,7 @@ function themeOf(f, mv, p) {
 function tell(f, mv, p, names) {
   const out = [];
   for (const e of f.ev) {
-    if (e.recall) out.push(`Erakko palaa ja tuo ${e.pts} p heti.`);
+    if (e.recall) out.push(`Apostoli palaa ja tuo ${e.pts} p heti.`);
     else if (e.win.includes(p)) out.push(`Sulkee ${ALUE[e.k][1]}: +${e.pts} p heti${e.back ? ', ja kulkija palaa käteen' : ''}.`);
     else if (e.win.length) out.push(`Sulkee ${GEN[names[e.win[0]]]} ${ALUE[e.k][1]}, josta hän saa ${e.pts} p.`);
   }
@@ -91,7 +91,7 @@ function tell(f, mv, p, names) {
   if (f.piece) {
     const q = f.piece;
     if (q.k === F) out.push(`Talonpoika pellolle. ${q.done ? `Reunalla on jo ${q.done === 1 ? 'yksi valmis linnake' : q.done + ' valmista linnaketta'} (${3 * q.done} p)${q.open ? ` ja ${q.open} kesken` : ''}.` : q.open ? `Reunalla on ${q.open === 1 ? '' : q.open + ' '}${q.open === 1 ? 'yksi keskeneräinen linnake, 3 p jos se valmistuu' : 'keskeneräistä linnaketta, 3 p jokaisesta valmistuvasta'}.` : 'Linnakkeita ei vielä ole.'}${q.op >= 5 && f.turns > 5 ? ` Avoimia reunoja on ${Math.ceil(q.op / 2)}, joten pelto ehtii vielä kasvaa.` : ''}`);
-    else if (q.k >= M) out.push(`${q.h ? 'Erakko' : 'Kulkija'} ${ALUE[q.k][3]}: ${q.n}/9 laattaa paikallaan, odotus noin ${num(q.n + q.ex, 0)} p.`);
+    else if (q.k >= M) out.push(`${q.h ? 'Apostoli' : 'Kulkija'} ${ALUE[q.k][3]}: ${q.n}/9 laattaa paikallaan, odotus noin ${num(q.n + q.ex, 0)} p.`);
     else out.push(`Uusi kulkija ${ALUE[q.k][3]}: ${q.m === 1 ? `yksi aukko, jonka sulkee ${q.cl} pussin ${f.bag} laatasta` : `${q.m} avointa kohtaa`}, ${q.p < .05 ? 'jää luultavasti kesken' : `valmistuu noin ${pct(q.p)} todennäköisyydellä`}.`);
   } else if (mv.seg < 0 && !mv.recall && !f.ev.length) out.push(f.left ? `Kulkija jää käteen (${f.left} jäljellä, vuoroja noin ${f.turns}).` : `Ei kulkijaa asetettavaksi, vuoroja jäljellä noin ${f.turns}.`);
   if (!out.length) out.push('Täyttää paikan avaamatta mitään vastustajille.');
