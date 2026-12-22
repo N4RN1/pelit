@@ -19,58 +19,78 @@ const keyOf = (x, y) => (y + MID) * SPAN + (x + MID);
    r  = tiet (reunat), end = mihin yksireunainen tie päättyy, fire = liikenneympyrä risteyksessä,
    m  = kirkko, w = joki, g = marjamaa (vain erakko-lisäosassa) */
 const DEF = [
-  { id: 'kirkko', n: 3, m: 1 },
-  { id: 'kirkko-tie', n: 2, m: 1, r: [[2]] },
+  { id: 'kirkko', n: 3, o: 4, m: 1 },
+  { id: 'kirkko-tie', n: 2, o: 2, m: 1, r: [[2]] },
   { id: 'kirkko-kaksi', n: 1, m: 1, r: [[1], [3]] },
-  { id: 'linna4', n: 1, c: [[0, 1, 2, 3]], a: [0] },
-  { id: 'linna3', n: 2, c: [[3, 0, 1]] },
-  { id: 'linna3-aitta', n: 1, c: [[3, 0, 1]], a: [0] },
-  { id: 'linna3-portti', n: 2, c: [[3, 0, 1]], r: [[2]], end: [[.5, .74]] },
-  { id: 'linna3-portti-aitta', n: 1, c: [[3, 0, 1]], a: [0], r: [[2]], end: [[.5, .74]] },
-  { id: 'kulma', n: 2, c: [[0, 1]], g: 1 },
-  { id: 'kulma-aitta', n: 2, c: [[0, 1]], a: [0] },
-  { id: 'kulma-tie', n: 2, c: [[0, 1]], r: [[2, 3]] },
-  { id: 'kulma-tie-aitta', n: 2, c: [[0, 1]], a: [0], r: [[2, 3]] },
-  { id: 'käytävä', n: 2, c: [[0, 2]] },
-  { id: 'käytävä-aitta', n: 1, c: [[0, 2]], a: [0] },
+  { id: 'linna4', n: 1, o: 1, c: [[0, 1, 2, 3]], a: [0] },
+  { id: 'linna3', n: 2, o: 2, c: [[3, 0, 1]] },
+  { id: 'linna3-aitta', n: 1, o: 1, c: [[3, 0, 1]], a: [0] },
+  { id: 'linna3-portti', n: 2, o: 1, c: [[3, 0, 1]], r: [[2]], end: [[.5, .74]] },
+  { id: 'linna3-portti-aitta', n: 1, o: 2, c: [[3, 0, 1]], a: [0], r: [[2]], end: [[.5, .74]] },
+  { id: 'kulma', n: 2, o: 1, c: [[0, 1]], g: 1 },
+  { id: 'kulma-aitta', n: 2, o: 1, c: [[0, 1]], a: [0] },
+  { id: 'kulma-tie', n: 2, o: 3, c: [[0, 1]], r: [[2, 3]] },
+  { id: 'kulma-tie-aitta', n: 2, o: 2, c: [[0, 1]], a: [0], r: [[2, 3]] },
+  { id: 'käytävä', n: 2, o: 1, c: [[0, 2]] },
+  { id: 'käytävä-aitta', n: 1, o: 2, c: [[0, 2]], a: [0] },
   { id: 'käytävä-portit', n: 1, c: [[0, 2]], r: [[1], [3]], end: [[.76, .5], [.24, .5]] },
-  { id: 'vastakkain', n: 2, c: [[0], [2]], g: 1 },
+  { id: 'vastakkain', n: 2, o: 1, c: [[0], [2]], g: 1 },
   { id: 'vastakkain-tie', n: 2, c: [[0], [2]], r: [[1, 3]] },
-  { id: 'kaksi-kulmaa', n: 2, c: [[0], [1]], g: 1 },
+  { id: 'kaksi-kulmaa', n: 2, o: 1, c: [[0], [1]], g: 1 },
   { id: 'kaksi-kulmaa-tie', n: 2, c: [[0], [1]], r: [[2, 3]] },
   { id: 'kolmikko', n: 1, c: [[0], [1], [3]] },
-  { id: 'päätylinna', n: 1, c: [[0]] },
-  { id: 'päätylinna-marja', n: 2, c: [[0]], g: 1 },
-  { id: 'aloitus', n: 4, c: [[0]], r: [[1, 3]] },
-  { id: 'linna-vasen', n: 3, c: [[0]], r: [[2, 3]] },
-  { id: 'linna-oikea', n: 3, c: [[0]], r: [[1, 2]] },
-  { id: 'linna-risteys', n: 3, c: [[0]], r: [[1], [2], [3]], fire: 1 },
+  { id: 'päätylinna', n: 1, o: 4, c: [[0]] },
+  { id: 'päätylinna-marja', n: 2, o: 1, c: [[0]], g: 1 },
+  { id: 'aloitus', n: 4, o: 4, c: [[0]], r: [[1, 3]] },
+  { id: 'linna-vasen', n: 3, o: 3, c: [[0]], r: [[2, 3]] },
+  { id: 'linna-oikea', n: 3, o: 3, c: [[0]], r: [[1, 2]] },
+  { id: 'linna-risteys', n: 3, o: 3, c: [[0]], r: [[1], [2], [3]], fire: 1 },
   { id: 'linna-portti', n: 2, c: [[0]], r: [[2]], end: [[.5, .26]] },
-  { id: 'suora', n: 5, r: [[0, 2]] },
-  { id: 'suora-marja', n: 1, r: [[0, 2]], g: 1 },
-  { id: 'mutka', n: 5, r: [[2, 3]] },
-  { id: 'mutka-marja', n: 2, r: [[2, 3]], g: 1 },
-  { id: 'haara', n: 3, r: [[1], [2], [3]], fire: 1 },
-  { id: 'risteys', n: 1, r: [[0], [1], [2], [3]], fire: 1 },
+  { id: 'suora', n: 5, o: 7, r: [[0, 2]] },
+  { id: 'suora-marja', n: 1, o: 1, r: [[0, 2]], g: 1 },
+  { id: 'mutka', n: 5, o: 8, r: [[2, 3]] },
+  { id: 'mutka-marja', n: 2, o: 1, r: [[2, 3]], g: 1 },
+  { id: 'haara', n: 3, o: 4, r: [[1], [2], [3]], fire: 1 },
+  { id: 'risteys', n: 1, o: 1, r: [[0], [1], [2], [3]], fire: 1 },
   { id: 'kaksi-mutkaa', n: 2, r: [[0, 1], [2, 3]] },
   { id: 'lato', n: 1, r: [[2]], fire: 1 },
   // Joki
   { id: 'lähde', river: 1, w: [[2]] },
   { id: 'järvi', river: 1, w: [[0]], lake: 1 },
   { id: 'joki-suora', river: 1, w: [[0, 2]], g: 1 },
-  { id: 'joki-mutka', river: 2, w: [[2, 3]] },
-  { id: 'joki-silta', river: 1, w: [[0, 2]], r: [[1, 3]] },
-  { id: 'joki-linnat', river: 1, w: [[0, 2]], c: [[1], [3]] },
+  { id: 'joki-mutka', river: 2, o: 1, w: [[2, 3]] },
+  { id: 'joki-silta', river: 1, o: 1, w: [[0, 2]], r: [[1, 3]] },
+  { id: 'joki-linnat', river: 1, o: 1, w: [[0, 2]], c: [[1], [3]] },
   { id: 'joki-kääntö', river: 1, w: [[0, 2]], c: [[1]], r: [[3]], end: [[.27, .5]], fire: [[.27, .5]] },
-  { id: 'joki-kulma', river: 1, w: [[2, 3]], c: [[0, 1]] },
-  { id: 'joki-tie', river: 1, w: [[2, 3]], r: [[0, 1]] },
+  { id: 'joki-kulma', river: 1, o: 1, w: [[2, 3]], c: [[0, 1]] },
+  { id: 'joki-tie', river: 1, o: 1, w: [[2, 3]], r: [[0, 1]] },
   { id: 'joki-kirkko', river: 1, w: [[2, 3]], m: [.63, .37] },
-  { id: 'joki-porttisilta', river: 1, w: [[0, 2]], c: [[1]], r: [[3]], end: [[.74, .5]] },
+  { id: 'joki-porttisilta', river: 1, o: 1, w: [[0, 2]], c: [[1]], r: [[3]], end: [[.74, .5]] },
   { id: 'joki-parit', river: 1, w: [[2, 3]], c: [[0], [1]] },
+  // Vain aidossa sarjassa (o): samat reunat ja lukumäärät kuin alkuperäisessä lautapelissä.
+  // Uudet laatat lisätään aina loppuun, jotta tallennetut pelit aukeavat samanlaisina.
+  { id: 'linna3-marja', n: 0, o: 1, c: [[3, 0, 1]], g: 1 },
+  { id: 'kulma-sileä', n: 0, o: 2, c: [[0, 1]] },
+  { id: 'kulma-aitta-marja', n: 0, o: 1, c: [[0, 1]], a: [0], g: 1 },
+  { id: 'vastakkain-sileä', n: 0, o: 2, c: [[0], [2]] },
+  { id: 'kaksi-kulmaa-sileä', n: 0, o: 1, c: [[0], [1]] },
+  { id: 'joki-suora-sileä', river: 1, n: 0, o: 2, w: [[0, 2]] },
+  { id: 'joki-mutka-marja', river: 1, n: 0, o: 1, w: [[2, 3]], g: 1 },
+  { id: 'joki-kirkko-tie', river: 1, n: 0, o: 1, w: [[1, 3]], bend: .25, m: [.5, .33], r: [[2]], end: [[.5, .5]] },
+  { id: 'lähde-tie', river: 1, n: 0, w: [[2]], r: [[0, 1]] }, // tien kurvi lähteen vieressä jakaa pellot
+  { id: 'järvi-kirkko', river: 1, n: 0, w: [[0]], lake: 1, at: [.47, .39], m: [.7, .7] },
 ];
 const START = DEF.findIndex(d => d.id === 'aloitus');
 const SOURCE = DEF.findIndex(d => d.id === 'lähde');
 const LAKE = DEF.findIndex(d => d.id === 'järvi');
+const SOURCE2 = DEF.findIndex(d => d.id === 'lähde-tie'), LAKE2 = DEF.findIndex(d => d.id === 'järvi-kirkko');
+const ENDS = [SOURCE, LAKE, SOURCE2, LAKE2];
+// Montako laattaa t pelissä on alussa. cfg.aito = vain alkuperäisen pelin laatat, cfg.v = sääntöversio (2: uusi lähde)
+function countIn(cfg, t) {
+  const d = DEF[t]; if (d.river) return !cfg.river || ENDS.includes(t) ? 0 : cfg.aito ? d.o || 0 : d.n ?? d.river;
+  const n = (cfg.aito ? d.o : d.n) || 0; return (cfg.short ? Math.ceil(n / 2) : n) - (!cfg.river && t === START ? 1 : 0);
+}
+const deckSize = cfg => DEF.reduce((a, d, t) => a + countIn(cfg, t), cfg.river ? 1 : 0);
 
 /* ---------- Geometria (yhteinen kuvitukselle ja säännöille) ---------- */
 const EDGE_MID = [[.5, 0], [1, .5], [.5, 1], [0, .5]];
@@ -163,18 +183,19 @@ function build(def) {
   });
   (def.r || []).forEach((e, i) => {
     let end = (def.end || [])[i];
-    if (def.m && e.length === 1) { const a = EDGE_MID[e[0]]; end = [.5 + (a[0] - .5) * .42, .5 + (a[1] - .5) * .42]; }
+    if (def.m && e.length === 1 && !end) { const a = EDGE_MID[e[0]]; end = [.5 + (a[0] - .5) * .42, .5 + (a[1] - .5) * .42]; }
     const path = linePath(e, end);
     geo.roads.push(path); segs.push({ k: R, e, path });
   });
-  (def.w || []).forEach(e => { const path = linePath(e); geo.rivers.push(path); segs.push({ k: W, e, path }); });
+  const mid = def.at || [.5, .5];
+  (def.w || []).forEach(e => { const path = def.bend ? Array.from({ length: 25 }, (_, i) => [1 - i / 24, .5 + def.bend * Math.sin(i / 24 * Math.PI) ** 2]) : linePath(e, def.at); geo.rivers.push(path); segs.push({ k: W, e, path }); });
   if (def.fire) geo.fires = def.fire === 1 ? [[.5, .5]] : def.fire;
   if (def.m) { geo.circle = def.m === 1 ? [.5, .5] : def.m; segs.push({ k: M, e: [], pos: geo.circle }); }
   for (let i = 0; i < N * N; i++) {
     const p = pt(i);
     segs.forEach((s, j) => {
       if (s.k === C && inPoly(p, s.poly)) lab[i] = j;
-      else if (s.k === W && (distPath(p, s.path) < rivW || (s.e.length === 1 && Math.hypot(p[0] - .5, p[1] - .5) < .2))) lab[i] = j;
+      else if (s.k === W && (distPath(p, s.path) < rivW || (s.e.length === 1 && Math.hypot(p[0] - mid[0], p[1] - mid[1]) < .2))) lab[i] = j;
       else if (s.k === M && Math.hypot(p[0] - s.pos[0], p[1] - s.pos[1]) < .19) lab[i] = j;
     });
     segs.forEach((s, j) => { if (s.k === R && distPath(p, s.path) < roadW) lab[i] = j; });
@@ -666,16 +687,16 @@ class Game {
     this.rnd = rng(cfg.seed); this.ai = rng(cfg.seed ^ 0x5bd1e995);
     const S = this.S, main = [], riv = [];
     T.forEach((d, t) => {
-      if (d.river) { if (cfg.river && t !== SOURCE && t !== LAKE) for (let i = 0; i < d.river; i++) riv.push(t); return; }
-      let n = cfg.short ? Math.ceil(d.n / 2) : d.n;
-      for (let i = 0; i < n; i++) main.push(t);
+      const n = countIn({ ...cfg, river: true }, t);
+      if (!d.river || cfg.river) for (let i = 0; i < n; i++) (d.river ? riv : main).push(t);
     });
     if (!cfg.river) main.splice(main.indexOf(START), 1);
     shuffle(main, this.rnd); shuffle(riv, this.rnd);
-    this.deck = cfg.river ? [...riv, LAKE, ...main] : main;
+    this.lake = cfg.aito ? LAKE2 : LAKE;
+    this.deck = cfg.river ? [...riv, this.lake, ...main] : main;
     for (const t of main) S.bag[t]++; S.total = main.length;
     this.riverLeft = cfg.river ? riv.length + 1 : 0;
-    placeTile(S, cfg.river ? SOURCE : START, 0, 0, 0); S.cells[0].by = -1;
+    placeTile(S, cfg.river ? (cfg.v >= 2 ? SOURCE2 : SOURCE) : START, 0, 0, 0); S.cells[0].by = -1;
     this.hist = []; // nostot järjestyksessä: palvelin lähettää ne yksi kerrallaan, joten tulevat laatat eivät vuoda
     this.stats = Array.from({ length: cfg.np }, () => ({ city: 0, road: 0, circle: 0, berry: 0, field: 0, end: 0 }));
     this.draw();
@@ -695,7 +716,7 @@ class Game {
       const t = this.deck.shift();
       if (!isRiver(t)) { S.bag[t]--; S.total--; }
       if (placements(S, t).length) { this.drawn = t; if (isRiver(t)) this.riverLeft--; this.hist.push({ t, sk, n: this.deck.length }); return t; }
-      if (isRiver(t) && t !== LAKE && tries++ < 12) { const i = this.deck.indexOf(LAKE); this.deck.splice(Math.max(0, i), 0, t); continue; }
+      if (isRiver(t) && t !== this.lake && tries++ < 12) { const i = this.deck.indexOf(this.lake); this.deck.splice(Math.max(0, i), 0, t); continue; }
       this.skipped.push(t); if (!isRiver(t)) sk.push(t);
     }
     this.hist.push({ t: null, sk, n: 0 });
@@ -737,6 +758,6 @@ class Game {
 }
 
 root.RM = { C, R, W, F, M, G, KIND, T, NT, DX, DY, SPAN, keyOf, kx, ky, rotP, rng, bez3, find, winners, placements, pieceOptions, placeTile, placePiece, recall, settle,
-  doMove, allMoves, appraise, analyse, utility, deep, naive, refine, think, run, Game, mark, undo, set, frontier, patternAt, patFits, closers, countOf, valueOf, isRiver, newState, handValue, P, START, SOURCE, LAKE };
+  doMove, allMoves, appraise, analyse, utility, deep, naive, refine, think, run, Game, mark, undo, set, frontier, patternAt, patFits, closers, countOf, valueOf, isRiver, newState, handValue, P, START, SOURCE, LAKE, countIn, deckSize };
 if (typeof module !== 'undefined') module.exports = root.RM;
 })(typeof self !== 'undefined' ? self : globalThis);

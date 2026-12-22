@@ -38,7 +38,7 @@ const gameCfg = r => ({ ...r.cfg, np: r.players.length, seed: r.seed });
 
 /* ---------- Huoneet ---------- */
 const online = p => !!p.res;
-const pub = r => ({ code: r.code, gid: r.gid, started: !!r.game, cfg: r.cfg, players: r.players.map(p => ({ name: p.name, bot: p.bot, lv: p.lv, sub: p.sub, left: p.left, host: p.host, on: p.bot || online(p) })), jaa: leftOf(r) });
+const pub = r => ({ ver: 5, code: r.code, gid: r.gid, started: !!r.game, cfg: r.cfg, players: r.players.map(p => ({ name: p.name, bot: p.bot, lv: p.lv, sub: p.sub, left: p.left, host: p.host, on: p.bot || online(p) })), jaa: leftOf(r) });
 const robot = p => p.bot || p.sub || p.left;
 function deadline(r) { const g = r.game; if (!r.cfg.time || !g || g.over || robot(r.players[g.S.turn])) return 0; return Math.max(r.turnAt + r.cfg.time * 1000 + 2000, r.grace || 0); }
 function leftOf(r) { const d = deadline(r); return d ? Math.max(0, d - Date.now()) : null; }
@@ -102,11 +102,11 @@ async function bots(r) { // tietokone pelaa, jos vuorossa on tietokone tai poist
 }
 
 const act = {
-  asetus(r, p, d) { host(r, p); if (d.k === 'time') { if (!TIMES.includes(d.v)) fail('Tuntematon aika'); r.cfg.time = d.v; return castRoom(r); } if (!['river', 'hermit', 'farm', 'short'].includes(d.k)) fail('Tuntematon asetus'); r.cfg[d.k] = !!d.v; castRoom(r); },
+  asetus(r, p, d) { host(r, p); if (d.k === 'time') { if (!TIMES.includes(d.v)) fail('Tuntematon aika'); r.cfg.time = d.v; return castRoom(r); } if (!['river', 'hermit', 'farm', 'short', 'aito'].includes(d.k)) fail('Tuntematon asetus'); r.cfg[d.k] = !!d.v; castRoom(r); },
   botti(r, p) { host(r, p); if (r.players.length >= MAXP) fail('Peli on täynnä'); const n = BOTS.find(b => !r.players.some(q => q.name === b)); r.players.push({ name: n, key: '', bot: true, lv: 1, sub: false, left: false, host: false, res: null, seen: 0 }); castRoom(r); },
   taso(r, p, d) { host(r, p); const b = r.players[d.i]; if (b && b.bot) b.lv = (b.lv + 1) % 4; castRoom(r); },
   poista(r, p, d) { host(r, p); const b = r.players[d.i]; if (!b || b === p || b.name !== d.name) return; r.players.splice(d.i, 1); send(b, 'loppu', { m: 'Sinut poistettiin pelistä' }); if (b.res) b.res.end(); sync(r); },
-  aloita(r, p) { host(r, p); if (r.players.length < 2) fail('Tarvitaan vähintään kaksi pelaajaa'); r.seed = crypto.randomInt(2 ** 32); r.gid++; r.game = new X.Game(gameCfg(r)); r.turnAt = Date.now(); r.grace = 0; r.warned = false; r.players.forEach(q => q.miss = 0); sync(r); bots(r); turnNote(r); },
+  aloita(r, p) { host(r, p); if (r.players.length < 2) fail('Tarvitaan vähintään kaksi pelaajaa'); r.cfg.v = 2; r.seed = crypto.randomInt(2 ** 32); r.gid++; r.game = new X.Game(gameCfg(r)); r.turnAt = Date.now(); r.grace = 0; r.warned = false; r.players.forEach(q => q.miss = 0); sync(r); bots(r); turnNote(r); },
   siirto(r, p, d) {
     const g = r.game; if (!g || g.over || d.gid !== r.gid) fail('Peli on jo päättynyt');
     if (d.i !== g.log.length || r.players[g.S.turn] !== p) fail('Ei ole sinun vuorosi');
@@ -163,7 +163,7 @@ const srv = http.createServer(async (q, s) => {
     if (u.pathname === '/api/ruskamaa/uusi') {
       limit(ip, 'u', 30, 60 * MIN); if (rooms.size >= MAXROOMS) fail('Palvelin on täynnä, yritä myöhemmin');
       const name = clean(d.name) || fail('Kirjoita nimesi'), [p, key] = person(name, true), code = newCode();
-      rooms.set(code, { code, cfg: { river: d.river !== false, hermit: !!d.hermit, farm: d.farm !== false, short: !!d.short, time: TIMES.includes(d.time) ? d.time : 0 }, seed: 0, gid: 0, game: null, players: [p], think: 0, turnAt: 0, used: Date.now() }); save();
+      rooms.set(code, { code, cfg: { river: d.river !== false, hermit: !!d.hermit, farm: d.farm !== false, short: !!d.short, aito: !!d.aito, time: TIMES.includes(d.time) ? d.time : 0 }, seed: 0, gid: 0, game: null, players: [p], think: 0, turnAt: 0, used: Date.now() }); save();
       return json(200, { code, token: key });
     }
     if (u.pathname === '/api/ruskamaa/liity') {

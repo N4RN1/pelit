@@ -52,10 +52,11 @@ function house(c, S, x, y, u, flip) { // hirsitupa turvekatolla
   poly(c, S, [[X(-w * .55), y - h - d * .95], [X(-w * 1.13), y - h * .78], [X(-w * .98), y - h * .7], [X(-w * .55), y - h - d * .68], [X(-w * .02), y - h * .8]], INK.turfLo);
 }
 // Kuntien vaakunat (Wikimedia Commons, PD-Coa-Finland): yksi jokaiselle vaakunalaatalle
-const ARMS = ['Kempele', 'Tyrnävä', 'Liminka', 'Muhos', 'Ii', 'Kuusamo', 'Rovaniemi', 'Joensuu'], armsImg = new Image(), ARM0 = {};
-{ let n = 0; T.forEach((d, t) => { if (d.a) { ARM0[t] = n; n += d.n; } }); }
-armsImg.onload = () => { cache.clear(); window.ART.ready = true; window.ART.onload && window.ART.onload(); }; armsImg.src = 'vaakunat.webp';
-const armOf = (t, v) => ARM0[t] === undefined ? -1 : (ARM0[t] + Math.min(v || 0, T[t].n - 1)) % ARMS.length;
+const ARMS = ['Kempele', 'Tyrnävä', 'Liminka', 'Muhos', 'Ii', 'Kuusamo', 'Rovaniemi', 'Joensuu', 'Hailuoto', 'Kajaani'], armsImg = new Image(), ARM0 = {};
+// saman laatan kappaleet saavat eri vaakunat; aidossa sarjassa laattoja on kymmenen
+T.forEach((d, t) => { const i = { 'linna4': [0], 'linna3-aitta': [1], 'linna3-portti-aitta': [2, 8], 'kulma-aitta': [3, 4], 'kulma-aitta-marja': [4], 'kulma-tie-aitta': [5, 6], 'käytävä-aitta': [7, 9] }[d.id]; if (i) ARM0[t] = i; });
+armsImg.onload = () => { cache.clear(); window.ART.ready = true; window.ART.onload && window.ART.onload(); }; armsImg.src = 'vaakunat.webp?v=5';
+const armOf = (t, v) => ARM0[t] === undefined ? -1 : ARM0[t][Math.min(v || 0, ARM0[t].length - 1)];
 function arms(c, S, x, y, w, i) { // kilpi, jonka keskikohta on (x, y)
   const h = w * 1.15, X = x - w / 2, Y = y - h / 2, sh = (g) => { c.beginPath(); c.moveTo((X - g) * S, (Y - g) * S); c.lineTo((X + w + g) * S, (Y - g) * S); c.lineTo((X + w + g) * S, (Y + h * .55) * S); c.bezierCurveTo((X + w + g) * S, (Y + h * .86) * S, (x + w * .26) * S, (Y + h + g) * S, x * S, (Y + h + g) * S); c.bezierCurveTo((x - w * .26) * S, (Y + h + g) * S, (X - g) * S, (Y + h * .86) * S, (X - g) * S, (Y + h * .55) * S); c.closePath(); };
   c.save(); c.translate(S * .009, S * .013); sh(.012); c.fillStyle = 'rgba(25,8,8,.5)'; c.fill(); c.restore();
@@ -119,7 +120,7 @@ function roundabout(c, S, x, y, tree) {
 function paintTile(ctx, S, t, r, opt = {}) {
   const d = T[t], g = d.geo, rp = p => rotP(p, r), N = d.N, lab = d.lab, rnd = rng(t * 977 + 13);
   const at = p => { const x = Math.floor(p[0] * N), y = Math.floor(p[1] * N); return x < 0 || y < 0 || x >= N || y >= N ? -2 : lab[y * N + x]; };
-  const kindAt = p => { const l = at(p); return l >= 0 && l < 90 ? d.segs[l].k : l === -2 ? -2 : 0; };
+  const kindAt = p => { const l = at(p); return l >= 0 && l < d.segs.length ? d.segs[l].k : l === -2 ? -2 : 0; };
   ctx.save(); ctx.beginPath(); ctx.rect(0, 0, S, S); ctx.clip(); ctx.lineCap = 'butt'; ctx.lineJoin = 'round';
   // Maa
   ctx.fillStyle = INK.ground; ctx.fillRect(0, 0, S, S);
@@ -136,14 +137,14 @@ function paintTile(ctx, S, t, r, opt = {}) {
   for (const path of g.rivers) {
     const q = path.map(rp), one = path.length < 20;
     ctx.lineCap = one ? 'round' : 'butt';
-    const blob = (rad, col) => { if (one) { const s = d.id === 'järvi' ? 1 : .62; ell(ctx, S, .5, .5, (.27 * s + rad) , (.24 * s + rad), col); } };
+    const blob = (rad, col) => { if (one) { const s = d.lake ? 1 : .62, m = rp(d.at || [.5, .5]); ell(ctx, S, m[0], m[1], (.27 * s + rad) , (.24 * s + rad), col); } };
     stroke(ctx, S, q, .2, INK.bank); blob(.03, INK.bank);
     stroke(ctx, S, q, .165, INK.water); blob(.008, INK.water);
     stroke(ctx, S, q, .07, INK.waterHi); blob(-.075, INK.waterHi);
     ctx.lineCap = 'round';
     stroke(ctx, S, q, .012, INK.foam, [.07, .13], .03);
     ctx.lineCap = 'butt';
-    if (d.id === 'järvi') { for (const [a, b] of [[.4, .46], [.58, .54], [.47, .6]]) { ctx.strokeStyle = INK.foam; ctx.lineWidth = .012 * S; ctx.beginPath(); ctx.moveTo((a - .05) * S, b * S); ctx.quadraticCurveTo(a * S, (b - .02) * S, (a + .05) * S, b * S); ctx.stroke(); } }
+    if (d.lake) { const m = rp(d.at || [.5, .5]); for (const [a, b] of [[.4, .46], [.58, .54], [.47, .6]].map(z => [z[0] + m[0] - .5, z[1] + m[1] - .5])) { ctx.strokeStyle = INK.foam; ctx.lineWidth = .012 * S; ctx.beginPath(); ctx.moveTo((a - .05) * S, b * S); ctx.quadraticCurveTo(a * S, (b - .02) * S, (a + .05) * S, b * S); ctx.stroke(); } }
   }
   // Asfalttitiet: piennar, päällyste ja katkoviiva
   const roads = g.roads.map(p => p.map(rp));
@@ -214,7 +215,8 @@ function paintTile(ctx, S, t, r, opt = {}) {
     items.push([p[1] + .09, () => church(ctx, S, p[0] - .005, p[1] + .105, .265)]);
   }
   if (g.berry && opt.berry) {
-    const p = rp(g.berry); items.push([p[1], () => playground(ctx, S, Math.max(.16, Math.min(.84, p[0])), Math.max(.15, Math.min(.86, p[1])))]);
+    const p = rp(g.berry); const k = d.id === 'linna3-marja' ? .68 : 1, lim = (v, m) => Math.max(m, Math.min(1 - m, v)), x = lim(p[0], .16 * k), y = lim(p[1], .145 * k);
+    items.push([p[1], () => { ctx.save(); ctx.translate(x * S, y * S); ctx.scale(k, k); ctx.translate(-x * S, -y * S); playground(ctx, S, x, y); ctx.restore(); }]);
     free.push(g.berry);
   }
   if (d.id === 'lato') { const p = rp([.5, .3]); items.push([p[1] + .06, () => barn(ctx, S, p[0], p[1] + .08, .25)]); }
@@ -264,7 +266,7 @@ function folk(ctx, x, y, h, col, o = {}) {
 /* ---------- Välimuisti ---------- */
 const cache = new Map();
 function sprite(t, r, size, berry, v = 0) {
-  if (ARM0[t] === undefined) v = 0;
+  if (ARM0[t] === undefined) v = 0; else v = Math.min(v, ARM0[t].length - 1);
   const k = t + ':' + r + ':' + size + ':' + (berry ? 1 : 0) + ':' + v; let c = cache.get(k);
   if (!c) { c = document.createElement('canvas'); c.width = c.height = size; paintTile(c.getContext('2d'), size, t, r, { berry, v }); cache.set(k, c); }
   return c;

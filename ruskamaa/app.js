@@ -6,7 +6,7 @@ let NAMES = ['Sinä', ...BOTS], me = 0, net = null; // me = oma paikka, net = ne
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const mem = { get(k, d) { try { return JSON.parse(localStorage.getItem('ruskamaa.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('ruskamaa.' + k, JSON.stringify(v)); } catch {} } };
-const opt = { np: 3, lv: [1, 1, 1, 1], river: true, hermit: false, farm: true, coach: true, short: false, sound: true, fast: false, time: 0, push: false, ...mem.get('opt', {}) };
+const opt = { np: 3, lv: [1, 1, 1, 1], river: true, hermit: false, farm: true, coach: true, short: false, aito: false, sound: true, fast: false, time: 0, push: false, ...mem.get('opt', {}) };
 if (!opt.v2) { opt.v2 = 1; opt.hermit = true; } // apostoli ja leikkipuistot mukaan oletuksena
 const keep = () => mem.set('opt', opt);
 
@@ -140,7 +140,7 @@ const S = () => game.S;
 function saveGame() { if (game && !lesson && !net) mem.set('game', game.over ? null : { ...game.save(), lv: opt.lv, coach: opt.coach, reviews }); }
 function solo() { me = 0; NAMES = ['Sinä', ...BOTS]; }
 function newGame() {
-  solo();   lesson = null; game = new X.Game({ np: opt.np, river: opt.river, hermit: opt.hermit, farm: opt.farm, short: opt.short, seed: (Date.now() ^ Math.random() * 1e9) >>> 0 });
+  solo();   lesson = null; game = new X.Game({ np: opt.np, river: opt.river, hermit: opt.hermit, farm: opt.farm, short: opt.short, aito: opt.aito, v: 2, seed: (Date.now() ^ Math.random() * 1e9) >>> 0 });
   game.lv = opt.lv.slice(); game.coach = opt.coach; reviews = []; enter(); saveGame();
 }
 function loadGame(d) { solo(); lesson = null; game = X.Game.load(d); game.lv = d.lv; game.coach = d.coach; reviews = d.reviews || []; enter(); }
@@ -438,7 +438,7 @@ function sheet(html, close = true) { $('sheet').innerHTML = html; $('veil').hidd
 function closeSheet() { $('veil').hidden = true; }
 addEventListener('keydown', e => { if (e.key === 'Escape' && $('veil').onclick) closeSheet(); if (e.key === 'r' && phase === 'mine' && $('veil').hidden) rotate(); });
 function bagSheet() {
-  const s = S(), start = {}; T.forEach((d, t) => { if (d.n) start[t] = game.cfg.short ? Math.ceil(d.n / 2) : d.n; }); if (!game.cfg.river) start[X.START]--;
+  const s = S(), start = {}; T.forEach((d, t) => { const n = d.river ? 0 : X.countIn(game.cfg, t); if (n) start[t] = n; });
   const inHand = phase === 'mine' ? game.drawn : -1, l = Object.keys(start).map(Number).sort((a, b) => s.bag[b] - s.bag[a]);
   sheet(`<h2>Pussissa ${s.total} laattaa</h2><p>${game.riverLeft ? `Ensin asetetaan vielä ${game.riverLeft} jokilaattaa. ` : ''}Luku on jäljellä olevien laattojen määrä. Himmeät ovat loppuneet, eli niiden varaan ei kannata enää suunnitella.</p><div class="bag" style="margin-top:14px">${l.map(t => `<div class="${s.bag[t] ? '' : 'z'}"><canvas width="160" height="160" data-t="${t}"></canvas><b>${s.bag[t]}</b></div>`).join('')}</div><div class="stack2"><button class="go" id="bx">Sulje</button></div>`);
   $('sheet').querySelectorAll('.bag canvas').forEach(c => c.getContext('2d').drawImage(ART.sprite(+c.dataset.t, 0, 160, s.hermit), 0, 0)); $('bx').onclick = closeSheet;
@@ -487,7 +487,9 @@ function dial() {
 function hangUp() { const n = net; if (!n) return; net = null; me = 0; clearTimeout(n.re); clearTimeout(n.slowT); if (n.es) n.es.close(); run++; game = null; history.replaceState(null, '', location.pathname); document.title = 'Ruskamaa'; }
 const games = () => mem.get('games', []), forget = c => mem.set('games', games().filter(g => g.code !== c)), due = ms => { net.dl = ms == null ? 0 : Date.now() + ms; };
 function setRoom(r) { net.room = r; due(r.jaa); r.players.forEach(p => p.name = safe(p.name)); NAMES = r.players.map((p, i) => i === me ? 'Sinä' : p.name); }
+const VER = 5;
 function gotState(d) {
+  if (d.room.ver > VER) { let n = 0; try { n = +sessionStorage.getItem('uusin') || 0; if (n < d.room.ver) sessionStorage.setItem('uusin', d.room.ver); } catch { n = 1e9; } if (n < d.room.ver) return location.reload(); }
   me = d.me; setRoom(d.room); if (opt.push && !net.pushed) { net.pushed = 1; syncPush(); }
   if (!d.game) { game = null; return lobby(); }
   const g = d.game, same = game && net.gid === g.gid && !lesson, miss = same ? g.log.length - game.log.length : -1;
@@ -515,11 +517,11 @@ async function netCommit(mv) {
 }
 function lobby() {
   const r = net.room, host = r.players[me].host, n = r.players.length; run++; phase = 'lobby'; game = null; $('home').hidden = false; $('hud').hidden = $('dock').hidden = $('coach').hidden = true;
-  const at = $('veil').hidden ? 0 : $('sheet').scrollTop, tg = (k, t) => `<button class="tog slim" aria-pressed="${!!r.cfg[k]}" data-k="${k}" ${host ? '' : 'disabled'}><b>${t}</b><i></i></button>`;
+  const at = $('veil').hidden ? 0 : $('sheet').scrollTop, tg = (k, t, d) => `<button class="tog slim" aria-pressed="${!!r.cfg[k]}" data-k="${k}" ${host ? '' : 'disabled'}><span><b>${t}</b>${d ? `<small>${d}</small>` : ''}</span><i></i></button>`;
   sheet(`<h2>Peli kaverien kanssa</h2><div class="code"><span>Koodi</span><b>${r.code}</b></div><button class="go" id="lInv" style="width:100%">Kutsu kaverit</button>
   <h3>Pelaajat ${n}/5</h3><div class="ppl">${r.players.map((p, i) => `<div class="${p.on ? '' : 'off'}"><canvas width="84" height="99"></canvas><span><b>${p.name}${i === me ? ' (sinä)' : ''}</b><small>${p.bot ? 'Tietokone' : !p.on ? 'Ei yhteyttä' : p.host ? 'Järjestäjä' : 'Mukana'}</small></span>${host && p.bot ? `<button class="alt" data-lv="${i}" aria-label="Vaihda pelaajan ${p.name} tasoa">${LEVELS[p.lv]}</button>` : ''}${host && i !== me ? `<button class="x" data-rm="${i}" aria-label="Poista ${p.name}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>` : ''}</div>`).join('')}</div>
   ${host && n < 5 ? '<button class="alt" id="lBot" style="width:100%;margin-top:9px">Lisää tietokone</button>' : ''}
-  <h3>Pelin asetukset</h3>${tg('river', 'Joki') + tg('hermit', 'Apostoli') + tg('farm', 'Talonpojat') + tg('short', 'Lyhyt peli')}
+  <h3>Pelin asetukset</h3>${tg('river', 'Joki') + tg('hermit', 'Apostoli') + tg('farm', 'Talonpojat') + tg('short', 'Lyhyt peli') + tg('aito', 'Vain aidot laatat', 'Sama laattavalikoima kuin alkuperäisessä lautapelissä.')}
   <button class="tog slim" aria-pressed="${!!r.cfg.time}" id="lTime" ${host ? '' : 'disabled'}><span><b>Ajastettu</b><small>${r.cfg.time ? 'Kun aika loppuu, tietokone siirtää puolestasi.' : 'Miettimisaikaa ei ole rajattu.'}</small></span><i></i></button>
   ${r.cfg.time ? `<label class="pick">Aikaa siirtoon<select id="lSel" ${host ? '' : 'disabled'}>${TIMES.map(([v, t]) => `<option value="${v}" ${v === r.cfg.time ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : ''}
   <button class="alt" id="lPush" style="width:100%;margin-top:12px">${pushText()}</button>
@@ -547,7 +549,7 @@ function nameSheet(code) { // code = null: uusi peli, '' = kysy koodi
   $('nf').onsubmit = async e => {
     e.preventDefault(); const name = $('nn').value.trim(), c = make ? '' : $('nc').value.trim().toUpperCase(), b = $('nf').querySelector('.go'); if (!name) { $('ne').textContent = 'Kirjoita nimesi'; return $('nn').focus(); }
     b.disabled = true; mem.set('name', name);
-    try { const d = await post(make ? 'uusi' : 'liity', make ? { name, river: opt.river, hermit: opt.hermit, farm: opt.farm, short: opt.short, time: 0 } : { name, code: c }); document.activeElement.blur(); connect(d.code, d.token); } catch (x) { if ($('ne')) $('ne').textContent = x.message; b.disabled = false; }
+    try { const d = await post(make ? 'uusi' : 'liity', make ? { name, river: opt.river, hermit: opt.hermit, farm: opt.farm, short: opt.short, aito: opt.aito, time: 0 } : { name, code: c }); document.activeElement.blur(); connect(d.code, d.token); } catch (x) { if ($('ne')) $('ne').textContent = x.message; b.disabled = false; }
   };
 }
 async function netButtons() { // omat kesken olevat pelit
@@ -616,11 +618,13 @@ function setup() {
     x.drawImage(ART.sprite(id({ river: 'joki-mutka', hermit: 'suora-marja', farm: 'päätylinna', coach: 'kirkko-tie' }[k]), k === 'river' ? 1 : 0, 192, true), 0, 0);
     if (k === 'hermit') ART.folk(x, 48, 44, 78, 0, { herm: 1 }); if (k === 'farm') ART.folk(x, 96, 118, 76, 0, { lie: 1 }); if (k === 'coach') ART.folk(x, 118, 126, 70, 0, {});
   });
-  $('len').innerHTML = [['Lyhyt', true], ['Normaali', false]].map(([n, v]) => `<button aria-pressed="${opt.short === v}" data-v="${v ? 1 : ''}">${n} (${T.reduce((a, d) => a + (d.n ? v ? Math.ceil(d.n / 2) : d.n : 0), 0) + (opt.river ? 11 : -1)} laattaa)</button>`).join('');
+  $('len').innerHTML = [['Lyhyt', true], ['Normaali', false]].map(([n, v]) => `<button aria-pressed="${opt.short === v}" data-v="${v ? 1 : ''}">${n} (${X.deckSize({ river: opt.river, short: v, aito: opt.aito })} laattaa)</button>`).join('');
+  $('set').innerHTML = [['Ruskamaan omat', false], ['Vain aidot', true]].map(([n, v]) => `<button aria-pressed="${opt.aito === v}" data-v="${v ? 1 : ''}">${n}</button>`).join(''); $('setTip').textContent = opt.aito ? 'Sama laattavalikoima kuin alkuperäisessä lautapelissä: 72 laattaa, 10 vaakunaa ja aito joki.' : 'Mukana on myös itse keksittyjä laattoja.';
 }
 $('nP').onclick = e => { if (e.target.dataset.n) { opt.np = +e.target.dataset.n; keep(); setup(); } };
 $('bots').onclick = e => { const d = e.target.dataset; if (d.q) { opt.lv[+d.i] = +d.q; keep(); setup(); } };
 $('mods').onclick = $('teach').onclick = e => { const b = e.target.closest('.tog'); if (b) { opt[b.dataset.k] = !opt[b.dataset.k]; keep(); setup(); } };
+$('set').onclick = e => { const b = e.target.closest('button'); if (b) { opt.aito = !!b.dataset.v; keep(); setup(); } };
 $('len').onclick = e => { const b = e.target.closest('button'); if (b) { opt.short = !!b.dataset.v; keep(); setup(); } };
 $('start').onclick = () => { snd('tile'); newGame(); }; $('resume').onclick = () => { const d = mem.get('game', null); if (d) loadGame(d); }; $('toLessons').onclick = lessonsSheet;
 

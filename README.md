@@ -11,4 +11,4 @@ Aarnin pelit. Palvelin hakee tämän repon muutaman minuutin välein.
 Kun `server.js` tai `ruskamaa/engine.js` muuttuu, palvelin käynnistyy itse uudelleen, ja kesken olevat pelit jatkuvat.
 Jos sääntöihin tai laattoihin tulee muutos, kesken olevat pelit eivät välttämättä aukea.
 
-Kuntien vaakunat `ruskamaa/vaakunat.webp`: Wikimedia Commons, PD-Coa-Finland (Kempele, Tyrnävä, Liminka, Muhos, Ii, Kuusamo, Rovaniemi, Joensuu).
+Kuntien vaakunat `ruskamaa/vaakunat.webp`: Wikimedia Commons, PD-Coa-Finland (Kempele, Tyrnävä, Liminka, Muhos, Ii, Kuusamo, Rovaniemi, Joensuu, Hailuoto, Kajaani).
