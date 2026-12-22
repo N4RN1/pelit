@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<title>Ruskamaa laattapeli</title>
+<meta name="claude:search" content="Ruskamaa on puhelimella pelattava laatanlaskupeli vihreässä maalaismaisemassa. Pelaaja rakentaa linnakkeita, asfalttiteitä, kirkkoja ja peltoja netissä 2–6 pelaajan kesken tai 1–4 tietokonevastustajaa vastaan neljällä vaikeustasolla. Mukana ovat joki, erakko ja talonpojat valinnaisina lisäosina sekä opetusmoodi, joka arvioi siirtoja, antaa vihjeitä ja tarjoaa strategiaharjoituksia. Tile-laying strategy board game with a coach.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#123f49">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@500;700;800&family=Skranji:wght@400;700&display=swap">
+<style>
+/* Järvi pöytänä (syvä sinivihreä), okra tukivärinä, hilla korostuksena */
+:root{color-scheme:dark;--lake:#17454e;--deep:#0d2f37;--panel:#113a43;--line:#2c626c;--ink:#fdf6e4;--dim:#b7d0cf;--ochre:#e9b44c;--berry:#ff8a24;--berryLo:#c95a08;--good:#a9d35f;--bad:#ff8f7a;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overscroll-behavior:none}
+body{background:var(--lake);color:var(--ink);font:500 17px/1.4 "Alegreya Sans","Trebuchet MS",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ochre);outline-offset:2px}
+h1,h2,h3{font-family:Skranji,"Alegreya Sans",serif;font-weight:700;line-height:1.08;margin:0}
+p{margin:0}
+[hidden]{display:none!important}
+.go{min-height:50px;border-radius:14px;padding:0 20px;background:var(--berry);color:#2b1204;font-weight:800;font-size:19px;box-shadow:0 4px 0 var(--berryLo)}
+.go:active{transform:translateY(3px);box-shadow:0 1px 0 var(--berryLo)}
+.go:disabled{background:#3a626a;color:#9dbab9;box-shadow:0 4px 0 #234b53}
+.alt{min-height:48px;border-radius:14px;padding:0 16px;background:#1f5660;font-weight:700;box-shadow:0 3px 0 #0b2a31}
+.alt:active{transform:translateY(2px);box-shadow:0 1px 0 #0b2a31}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#board{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(6px + var(--st)) 8px 6px;display:flex;gap:6px;align-items:stretch;pointer-events:none;max-width:720px;margin:auto}
+#hud>*{pointer-events:auto}
+#seats{display:flex;gap:5px;flex:1}
+.seat{flex:1;max-width:120px;display:grid;grid-template-columns:26px 1fr;align-items:center;column-gap:3px;background:rgba(13,47,55,.92);border-radius:12px;padding:3px 6px 3px 4px;border:2px solid transparent;text-align:left}
+.seat.on{border-color:var(--ochre);background:#0d2f37}
+.seat canvas{width:26px;height:30px;grid-row:1/3}
+.seat b{font-size:21px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+.seat small{font-size:13px;line-height:1.1;color:var(--dim);white-space:nowrap;font-weight:700}
+#seats.many .seat{grid-template-columns:20px 1fr;padding:3px 3px 3px 2px}#seats.many canvas{width:20px;height:24px}#seats.many b{font-size:19px}#seats.many small{letter-spacing:-.4px}#seats.many svg{width:8px;margin-right:1px}.seat small svg{margin-right:2px;vertical-align:-1px}
+.seat em{grid-column:1/3;font:700 13px/1.15 "Alegreya Sans",sans-serif;overflow:hidden;white-space:nowrap;margin-top:1px}.seat.off{opacity:.55}
+#seats.many .seat:nth-last-child(6):first-child svg,#seats.many .seat:nth-last-child(6):first-child~.seat svg{display:none}
+#menuB{flex:none;width:46px;border-radius:12px;background:rgba(13,47,55,.92);display:grid;place-items:center}
+</style>
+<canvas id="board" aria-label="Pelilauta"></canvas>
+<div id="hud" hidden>
+  <div id="seats"></div>
+  <button id="menuB" aria-label="Valikko"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</div>
+
+<style>
+#dock{position:fixed;left:0;right:0;bottom:0;max-width:720px;margin:auto;padding:0 8px calc(8px + var(--sb));display:grid;gap:7px;pointer-events:none}
+#dock>*{pointer-events:auto}
+.slab{background:var(--deep);border-radius:18px;padding:9px 10px;box-shadow:0 -2px 0 rgba(255,255,255,.05),0 8px 24px rgba(0,0,0,.3)}
+#main{display:grid;grid-template-columns:76px 1fr;gap:10px;align-items:center}
+#hand{width:76px;height:76px;border-radius:8px;display:block;background:#1a4a54}
+#say{font-weight:700;line-height:1.2;min-height:1.2em}
+#acts{display:grid;grid-template-columns:52px 1fr;gap:8px;margin-top:6px}
+#acts .alt{padding:0;display:grid;place-items:center}
+#picks{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -10px;padding:0 10px 3px}
+#picks::-webkit-scrollbar{display:none}
+#picks button{flex:none;min-height:44px;border-radius:12px;padding:3px 12px 3px 7px;background:#1b4f59;border:2px solid transparent;display:flex;align-items:center;gap:5px;font-weight:700;line-height:1.05;text-align:left}
+#picks button.on{border-color:var(--berry);background:#24626d}
+#picks canvas{width:24px;height:28px}
+#picks small{display:block;color:var(--dim);font-size:13px}
+#tools{display:flex;gap:6px}
+#tools button{flex:1 1 auto;padding:0 8px;min-height:44px;border-radius:12px;background:rgba(13,47,55,.92);font-weight:700;font-size:16px;display:flex;gap:6px;align-items:center;justify-content:center;white-space:nowrap}
+#tools button.on{background:var(--ochre);color:#3a2205}
+#tools svg{width:20px;height:20px;flex:none}
+#coach{max-height:46vh;overflow-y:auto;touch-action:pan-y}
+#coach h3{font-size:20px;display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+#coach h3 span{font:800 17px "Alegreya Sans",sans-serif;white-space:nowrap}
+#coach p,#coach li{font-size:17px;line-height:1.36}
+#coach p+p,#coach ul{margin-top:6px}
+#coach ul{padding-left:18px;margin-bottom:0}
+#coach .why{color:var(--dim);margin-top:7px}
+#hx{float:right;width:44px;height:44px;margin:-8px -8px 0 0;display:grid;place-items:center;color:var(--dim)}
+#coach .row{display:flex;flex-wrap:wrap;gap:8px;margin:10px -10px -9px;padding:8px 10px 12px;position:sticky;bottom:-9px;background:var(--deep)}
+#coach .row button{flex:1 1 auto}
+.ga{color:var(--good)}.gb{color:#d9e27a}.gc{color:var(--ochre)}.gd{color:var(--bad)}
+.cmp{display:grid;gap:5px;margin-top:9px;font-size:15px}
+.cmp div{display:grid;grid-template-columns:118px 1fr 44px 44px;gap:6px;align-items:center}
+.cmp i{height:9px;border-radius:5px;position:relative;background:#0a262d;font-style:normal;overflow:hidden}
+.cmp i u{position:absolute;top:0;bottom:0;border-radius:5px}
+.cmp b{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.cmp .hd{color:var(--dim);font-size:13px}
+#pill{position:fixed;z-index:5;left:50%;transform:translateX(-50%);top:calc(64px + var(--st));background:var(--deep);border-radius:18px;padding:7px 16px;font-weight:700;line-height:1.25;text-align:center;pointer-events:none;width:max-content;max-width:92vw;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+</style>
+<div id="pill" role="status" hidden></div>
+<div id="dock" hidden>
+  <div id="coach" class="slab" hidden></div>
+  <div id="tools"></div>
+  <div class="slab" id="play">
+    <div id="picks" hidden></div>
+    <div id="main">
+      <canvas id="hand" width="228" height="228" role="button" tabindex="0" aria-label="Käännä laattaa"></canvas>
+      <div>
+        <div id="say"></div>
+        <div id="acts">
+          <button class="alt" id="rot" aria-label="Käännä laattaa"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 5v6h-6"/></svg></button>
+          <button class="go" id="ok">Valmis</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+#home{position:fixed;inset:0;overflow-y:auto;background:var(--lake);touch-action:pan-y;padding-bottom:calc(92px + var(--sb))}
+#hero{position:relative;height:clamp(250px,42vh,400px);overflow:hidden}
+#hero canvas{width:100%;height:100%;display:block}
+#hero h1{position:absolute;left:0;right:0;top:calc(14px + var(--st));text-align:center;font-size:clamp(46px,14vw,76px);color:#fff3d2;text-shadow:0 3px 0 #0c2f37,0 0 22px rgba(8,34,40,.75)}
+.wrap{max-width:560px;margin:auto;padding:0 16px}
+.wrap section{padding-top:20px}
+.wrap h2{font-size:22px;margin-bottom:9px;font-weight:400}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--deep);border-radius:13px;padding:4px;gap:3px}
+.seg button{min-height:44px;border-radius:10px;font-weight:700;color:var(--dim)}
+.seg button[aria-pressed=true]{background:var(--ochre);color:#3a2205}
+.bot{display:grid;grid-template-columns:34px 1fr;gap:4px 8px;align-items:center;margin-top:9px}
+.bot canvas{width:34px;height:40px;grid-row:1/3}
+.bot>b{line-height:1.1}
+.bot .seg button{font-size:15px;min-height:40px}
+.tog{display:grid;grid-template-columns:64px 1fr 52px;gap:12px;align-items:center;width:100%;text-align:left;background:var(--panel);border-radius:15px;padding:9px 12px 9px 9px;margin-top:8px}
+.tog canvas{width:64px;height:64px;border-radius:8px}
+.tog b{display:block;font-size:19px;line-height:1.15}
+.tog small{color:var(--dim);font-size:15px;line-height:1.25;display:block}
+.tog i{width:52px;height:30px;border-radius:15px;background:#0a262d;position:relative;transition:background .15s}
+.tog i::after{content:"";position:absolute;left:4px;top:4px;width:22px;height:22px;border-radius:50%;background:#7fa3a5;transition:left .15s}
+.tog[aria-pressed=true] i{background:var(--berry)}
+.tog[aria-pressed=true] i::after{left:26px;background:#fff6e2}
+#homeBar{position:fixed;left:0;right:0;bottom:0;padding:10px 16px calc(12px + var(--sb));background:linear-gradient(transparent,var(--deep) 26%)}
+#homeBar div{max-width:528px;margin:auto;display:grid;gap:8px;grid-auto-flow:column}
+.stack2{display:grid;gap:9px;margin-top:20px}
+</style>
+<div id="home">
+  <div id="hero"><canvas id="heroC" aria-hidden="true"></canvas><h1>Ruskamaa</h1></div>
+  <div class="wrap">
+    <section><h2>Kaverien kanssa netissä</h2><div class="pair"><button class="go" id="nNew">Luo peli</button><button class="alt" id="nJoin">Liity koodilla</button></div><button class="alt" id="nBack" style="width:100%;margin-top:9px" hidden></button><p class="tip" style="margin-top:7px">2–6 pelaajaa, jokainen omalla puhelimellaan.</p></section>
+    <section><h2>Tietokonetta vastaan</h2><div class="seg" id="nP"></div><div id="bots"></div></section>
+    <section><h2>Lisäosat</h2><div id="mods"></div></section>
+    <section><h2>Opetus</h2><div id="teach"></div>
+      <button class="alt" id="toLessons" style="width:100%;margin-top:10px">Strategiaharjoitukset</button></section>
+    <section><h2>Pelin pituus</h2><div class="seg" id="len"></div></section>
+  </div>
+  <div id="homeBar"><div><button class="alt" id="resume" hidden>Jatka peliä</button><button class="go" id="start">Aloita peli</button></div></div>
+</div>
+
+<style>
+#veil{position:fixed;inset:0;background:rgba(6,26,31,.72);display:grid;align-items:end;justify-items:center}
+#sheet{width:100%;max-width:600px;max-height:88%;overflow-y:auto;touch-action:pan-y;background:var(--panel);border-radius:22px 22px 0 0;padding:18px 16px calc(18px + var(--sb))}
+#sheet h2{font-size:28px;margin-bottom:10px}
+#sheet h3{font-size:20px;margin:18px 0 8px;font-weight:400}
+#sheet .list{display:grid;gap:9px}
+#sheet p+p{margin-top:8px}
+#sheet table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#sheet td,#sheet th{padding:6px 4px;text-align:right;border-bottom:1px solid var(--line)}
+#sheet th:first-child,#sheet td:first-child{text-align:left;font-weight:700}
+#sheet thead th{border-bottom:2px solid var(--line);vertical-align:bottom}
+#sheet thead canvas{width:28px;height:33px;display:block;margin-left:auto}
+#sheet tfoot td{font-size:23px;font-weight:800;border:0}
+.bag{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:9px}
+.bag div{position:relative}.bag canvas{width:100%;border-radius:7px;display:block}
+.bag b{position:absolute;right:-3px;bottom:-3px;background:var(--deep);border-radius:9px;padding:0 7px;font-weight:800}
+.bag .z{opacity:.26}
+.les{display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;background:#1a4e58;border-radius:14px;padding:11px 14px;width:100%}
+.les small{color:var(--dim);font-size:16px;line-height:1.3;grid-column:1/2}
+.les i:not(.gd){color:var(--good)}.les i{font-style:normal;font-weight:800}
+.big{font:700 44px/1 Skranji,serif;color:#fff3d2}
+.tip{color:var(--dim);font-size:16px}
+.code{display:flex;align-items:baseline;justify-content:space-between;background:var(--deep);border-radius:15px;padding:8px 16px;margin-bottom:12px}
+.code span{color:var(--dim);font-weight:700}.code b{font:700 42px/1.1 Skranji,serif;letter-spacing:.12em;color:#fff3d2;user-select:text;-webkit-user-select:text}
+.ppl{display:grid;gap:7px}.ppl>div{display:flex;align-items:center;gap:9px;background:#1a4e58;border-radius:14px;padding:6px 8px;min-height:58px}
+.ppl canvas{width:34px;height:40px;flex:none}.ppl span{flex:1}.ppl b{display:block;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ppl small{color:var(--dim);font-size:15px;line-height:1.2;display:block}
+.ppl .off canvas,.ppl .off span{opacity:.5}.ppl .alt{min-height:44px;background:#2a6a76}.x{width:44px;height:44px;display:grid;place-items:center;color:var(--dim);flex:none}
+.tog.slim{grid-template-columns:1fr 52px;padding:9px 12px 9px 16px}.tog:disabled{cursor:default}
+#nf{display:grid;gap:12px}#nf label{display:grid;gap:5px;font-weight:700;color:var(--dim)}
+#nf input{font:700 21px "Alegreya Sans",sans-serif;color:var(--ink);background:var(--deep);border:2px solid var(--line);border-radius:13px;min-height:52px;padding:0 14px;width:100%;user-select:text;-webkit-user-select:text}
+#nf input:focus{outline:none;border-color:var(--ochre)}#nc{text-transform:uppercase;letter-spacing:.14em}
+.nm{display:block;font-size:14px;line-height:1.1;font-weight:700;max-width:58px;margin-left:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sheet.six th,#sheet.six td{padding:6px 2px}#sheet.six td:first-child{font-size:15px}#sheet.six .nm{max-width:44px;font-size:13px}#sheet.six tfoot td:not(:first-child){font-size:20px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+</style>
+<div id="veil" hidden><div id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+
+<script src="engine.js?v=2"></script>
+<script src="art.js?v=2"></script>
+<script src="coach.js?v=2"></script>
+<script src="lessons.js?v=2"></script>
+<script src="app.js?v=2"></script>
+</body>
+</html>
