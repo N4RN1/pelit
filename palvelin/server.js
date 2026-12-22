@@ -8,7 +8,7 @@ const PORT = +process.env.PORT || 8080, DATA = path.join(process.env.STATE_DIREC
 const CONTACT = process.env.CONTACT || 'https://62-83-194-227.sslip.io/';
 const TIMES = [0, 5, 10, 20, 30, 60, 120, 180, 300, 600, 3600, 10800, 43200, 86400, 172800, 259200, 604800, ...(process.env.TEST_TIME ? [+process.env.TEST_TIME] : [])];
 const BANK = { '180+2': [180, 2], '3+2': [3, 2] }; // shakkikello: oma aika ja lisä joka siirrosta
-const MAXP = 5, MAXROOMS = 200, MIN = 60e3, DAY = 864e5;
+const MAXP = 5, MAXROOMS = 200, MIN = 60e3, DAY = 864e5, IDLE = +process.env.IDLE || 30 * MIN;
 const OFFLINE_BOT = +process.env.OFFLINE_BOT || 120e3, SLOW_BOT = +process.env.SLOW_BOT || 120e3, BOT_MS = +process.env.BOT_MS || 700;
 const BOTS = ['Vilja', 'Otso', 'Hilla', 'Tuisku', 'Kuura'], ABC = 'BCDFGHJKLMNPRSTVWXYZ';
 const rooms = new Map();
@@ -51,7 +51,8 @@ const clocks = r => r.cfg.inc && r.game ? r.players.map(p => p.clock ?? r.cfg.ti
 function useClock(r, auto) { // siirron tehneen kello: käytetty aika pois, lisä päälle
   const p = r.players[r.game.S.turn]; if (!r.cfg.inc || robot(p)) return; const all = p.clock ?? r.cfg.time * 1000; p.clock = (auto ? 0 : Math.max(0, all - Math.max(0, Date.now() - r.turnAt - 300))) + r.cfg.inc * 1000;
 }
-const send = (p, ev, d) => { if (p.res) p.res.write(`event: ${ev}\ndata: ${JSON.stringify(d)}\n\n`); };
+// Jos selain ei lue viestejään, yhteys katkaistaan, jottei jono täytä muistia. Selain yhdistää itse uudelleen.
+const send = (p, ev, d) => { const s = p.res; if (!s || s.destroyed) return; if (s.writableLength > 262144) return void s.destroy(); s.write(`event: ${ev}\ndata: ${JSON.stringify(d)}\n\n`); };
 const cast = (r, ev, d) => r.players.forEach(p => send(p, ev, d));
 const castRoom = r => cast(r, 'huone', pub(r));
 function full(r, p) { return { me: r.players.indexOf(p), room: pub(r), game: r.game ? { gid: r.gid, cfg: { ...r.cfg, np: r.players.length }, log: r.game.log, feed: r.game.hist } : null }; }
@@ -61,6 +62,12 @@ function uniq(r, name) { if (!r.players.some(p => p.name.toLowerCase() === name.
 const bySelf = (r, token) => { const h = hash(String(token || '')); return r.players.find(p => !p.bot && !p.left && p.key === h); };
 const humans = r => r.players.filter(p => !p.bot && !p.left);
 function handHost(r) { if (humans(r).some(p => p.host)) return; r.players.forEach(p => p.host = false); const n = humans(r).find(online) || humans(r)[0]; if (n) n.host = true; }
+// Täydellä palvelimella uusi peli saa hylätyn huoneen paikan. Aloitettua peliä, jossa on toinenkin ihminen, ei poisteta.
+function makeRoom() {
+  if (rooms.size < MAXROOMS) return true; const n = Date.now(); let old = null;
+  rooms.forEach(r => { const busy = r.game && !r.game.over && humans(r).length > 1; if (!busy && !r.players.some(online) && n - r.used > IDLE && (!old || r.used < old.used)) old = r; });
+  if (old) drop(old); return !!old;
+}
 function drop(r) { r.think++; r.players.forEach(p => p.res && p.res.end()); rooms.delete(r.code); save(); }
 
 /* ---------- Pelin kulku ---------- */
@@ -149,7 +156,11 @@ const sync = r => r.players.forEach(p => send(p, 'tila', full(r, p)));
 /* ---------- HTTP ---------- */
 const hits = new Map(); // ip+laji -> [määrä, nollautuu]
 function limit(ip, kind, max, ms) { const k = kind + ip, n = Date.now(); let h = hits.get(k); if (!h || h[1] < n) hits.set(k, h = [0, n + ms]); if (++h[0] > max) fail('Liian monta yritystä, odota hetki'); }
-const ipOf = q => String(q.headers['x-forwarded-for'] || q.socket.remoteAddress).split(',').pop().trim();
+function ipOf(q) { // IPv6-liittymällä on kokonainen /64-verkko osoitteita, joten se lasketaan yhdeksi kävijäksi
+  const a = String(q.headers['x-forwarded-for'] || q.socket.remoteAddress).split(',').pop().trim(); if (!a.includes(':') || a.includes('.')) return a;
+  const [h, t] = a.split('::'), x = h ? h.split(':') : [], y = t ? t.split(':') : []; if (t !== undefined) while (x.length + y.length < 8) x.push('0');
+  return [...x, ...y].slice(0, 4).map(v => v.replace(/^0+(?=.)/, '')).join(':');
+}
 const room = c => rooms.get(String(c || '').toUpperCase()) || fail('Peliä ei löydy. Tarkista koodi.');
 const body = q => new Promise((ok, no) => { let s = ''; q.on('data', c => { s += c; if (s.length > 3000) { no(new Err('Liian iso pyyntö')); q.destroy(); } }); q.on('end', () => { try { const d = JSON.parse(s); d && typeof d === 'object' ? ok(d) : no(new Err('Virheellinen pyyntö')); } catch { no(new Err('Virheellinen pyyntö')); } }); q.on('error', no); });
 
@@ -157,6 +168,7 @@ const srv = http.createServer(async (q, s) => {
   const json = (c, d) => { s.writeHead(c, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); s.end(JSON.stringify(d)); };
   try {
     const u = new URL(q.url, 'http://x'), ip = ipOf(q);
+    limit(ip, 'k', 900, MIN);
     if (q.method === 'GET' && u.pathname === '/api/tila') { let on = 0; rooms.forEach(r => r.players.forEach(p => p.res && on++)); return json(200, { ok: true, puzzle: daily.ok(), aika: new Date().toISOString().slice(0, 19) + 'Z', huoneita: rooms.size, pelaajia: on, kaynnissa_s: Math.round(process.uptime()), muisti_mb: Math.round(process.memoryUsage().rss / 1048576) }); }
     if (q.method === 'GET' && u.pathname === '/api/ruskamaa/paiva') { const d = u.searchParams.get('d') || ''; return json(200, daily.get(/^\d{4}-\d\d-\d\d$/.test(d) ? d : '')); }
     if (q.method === 'GET' && u.pathname === '/api/ruskamaa/virta') {
@@ -176,15 +188,16 @@ const srv = http.createServer(async (q, s) => {
       return json(200, { g: d.g.slice(0, 12).map(z => { const r = z && rooms.get(String(z.code)), p = r && bySelf(r, z.token); if (!p) return null; const g = r.game, t = g && !g.over ? r.players[g.S.turn] : null; return { code: r.code, muut: others(r, p), alkanut: !!g, ohi: !!(g && g.over), vuoro: t ? t.name : '', oma: t === p, poistettava: !(g && g.over) && r.players.every(q => q === p || q.bot || q.left), jaa: leftOf(r) }; }) });
     }
     if (u.pathname === '/api/ruskamaa/uusi') {
-      limit(ip, 'u', 30, 60 * MIN); if (rooms.size >= MAXROOMS) fail('Palvelin on täynnä, yritä myöhemmin');
+      limit(ip, 'u', 30, 60 * MIN); limit(ip, 'U', 80, DAY); if (!makeRoom()) fail('Palvelin on täynnä, yritä myöhemmin');
       const name = clean(d.name) || fail('Kirjoita nimesi'), [p, key] = person(name, true), code = newCode();
       rooms.set(code, { code, cfg: { river: d.river !== false, hermit: !!d.hermit, farm: d.farm !== false, short: !!d.short, aito: !!d.aito, time: TIMES.includes(d.time) ? d.time : 0 }, seed: 0, gid: 0, game: null, players: [p], think: 0, turnAt: 0, used: Date.now() }); save();
       return json(200, { code, token: key });
     }
     if (u.pathname === '/api/ruskamaa/liity') {
-      limit(ip, 'l', 60, 10 * MIN); const name = clean(d.name) || fail('Kirjoita nimesi'), r = room(d.code);
+      limit(ip, 'l', 60, 10 * MIN); const name = clean(d.name) || fail('Kirjoita nimesi'), r = rooms.get(String(d.code || '').toUpperCase());
+      if (!r) { limit(ip, 'a', 15, 60 * MIN); room(d.code); } // koodien arvailu
       if (r.game) { // sama pelaaja toisella selaimella: poissa olevan paikan saa takaisin omalla nimellä
-        const p = humans(r).find(p => p.name.toLowerCase() === name.toLowerCase() && !online(p)); if (!p) fail('Peli on jo alkanut. Jos olit mukana, kirjoita sama nimi kuin aiemmin.');
+        const p = humans(r).find(p => p.name.toLowerCase() === name.toLowerCase() && !online(p)); if (!p) limit(ip, 'a', 15, 60 * MIN); if (!p) fail('Peli on jo alkanut. Jos olit mukana, kirjoita sama nimi kuin aiemmin.');
         const key = crypto.randomBytes(18).toString('base64url'); p.key = hash(key); save(); return json(200, { code: r.code, token: key });
       }
       if (r.players.length >= MAXP) fail('Peli on täynnä');
