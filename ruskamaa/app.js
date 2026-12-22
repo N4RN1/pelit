@@ -14,7 +14,7 @@ const keep = () => mem.set('opt', opt);
 /* ---------- Äänet ---------- */
 let ac = null;
 /* Äänet: tyokalut/aanet.py laskee tiedostot, tämä soittaa ne. at = kohta näytöllä 0–1 (panorointi) */
-const SND = { laatta: ['laatta1', 'laatta2', 'laatta3'], nappula: ['nappula1', 'nappula2'], kaanto: 1, napautus: 1, viesti: 1, kello: 1, halytys: 1, vuoro: 1, pisteet1: 1, pisteet2: 1, pisteet3: 1, oikein: 1, vaarin: 1, tahti: 1, saavutus: 1, voitto: 1, havio: 1, savu: 1, laava: 1, pelastus: 1 };
+const SND = { laatta: ['laatta1', 'laatta2', 'laatta3'], nappula: ['nappula1', 'nappula2'], kaanto: 1, napautus: 1, viesti: 1, kello: 1, halytys: 1, varoitus: 1, vuoro: 1, pisteet1: 1, pisteet2: 1, pisteet3: 1, oikein: 1, vaarin: 1, tahti: 1, saavutus: 1, voitto: 1, havio: 1, savu: 1, laava: 1, pelastus: 1 };
 const bufs = new Map(); let out = null, amb = null, last3 = {};
 function audio() { // syntyy ensimmäisestä kosketuksesta, koska selain vaatii sen
   if (ac) { if (ac.state !== 'running') ac.resume().catch(() => {}); return ac; }
@@ -380,13 +380,15 @@ const copy = drop => { const d = game.save(); return X.Game.load({ cfg: d.cfg, l
 function thinkAhead() { const id = run, g = copy(0), b = brain = { g, res: null }; b.job = drive(K.evaluate(g.S, g.drawn, 0), id, 6).then(r => { b.res = r; return r; }); }
 /* Vuorokello */
 const left = ms => { const q = Math.max(0, Math.ceil(ms / 1000)); return q >= 86400 ? `${Math.floor(q / 86400)} vrk ${Math.floor(q % 86400 / 3600)} t` : q >= 3600 ? `${Math.floor(q / 3600)} t ${Math.floor(q % 3600 / 60)} min` : `${Math.floor(q / 60)}:${String(q % 60).padStart(2, '0')}`; };
-let tick = -1;
+let tick = -1, warn = { key: '', ms: 0, done: '' };
 const bullet = () => !!(net && net.room && net.room.cfg.time && (net.room.cfg.inc || net.room.cfg.time <= 20)); // nopea peli: lyhyet animaatiot, kymmenykset, valinta lähtee itse
 function clock() {
   const ks = net && game && net.room.cfg.inc && net.clk; if (ks) $('seats').querySelectorAll('.ck').forEach((e, p) => { const run2 = p === S().turn && net.dl && !game.over; e.textContent = left(run2 ? net.dl - Date.now() : ks[p]); });
   const e = $('clock'), on = net && game && !game.over && net.dl && !$('play').hidden; e.hidden = !on; if (!on) { $('count').hidden = true; tick = -1; return; }
   const ms = net.dl - Date.now(), q = Math.ceil(ms / 1000), { time, inc } = net.room.cfg, fast = bullet(), low = ms < (inc ? Math.min(10000, time * 1000) : Math.min(15000, time * 300)); e.textContent = fast && ms < 10000 ? (Math.max(0, ms) / 1000).toFixed(1).replace('.', LANG === 'en' || LANG === 'zh' || LANG === 'hi' ? '.' : ',') : left(ms);
   if (fast && ms <= 0 && phase === 'mine' && V.sel) $('ok').click(); // valittu paikka ehtii vielä mukaan e.className = low ? 'low' : '';
+  // Aikaa jäljellä 20 %: oma äänimerkki kerran vuorossa, shakkikellossa kerran pelissä
+  const wk = net.gid + ':' + (inc ? '' : game.log.length), lim = time * 200; if (phase === 'mine') { if (warn.key === net.gid + ':' + game.log.length && warn.ms > lim && ms <= lim && ms > 0 && warn.done !== wk) { warn.done = wk; snd('varoitus'); navigator.vibrate?.([80, 50, 80]); if (!calm) e.animate([{ transform: 'scale(1.5)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' }); } warn.key = net.gid + ':' + game.log.length; warn.ms = ms; } else warn.key = '';
   // Viimeiset viisi sekuntia: iso punainen laskuri ja äänimerkki
   const c = $('count'), last = phase === 'mine' && q > 0 && q <= (fast && time <= 10 ? 3 : 5); c.hidden = !last; c.classList.toggle('pieni', fast && time <= 10);
   if (last && q !== tick) { snd(!fast && (tick > 5 || tick < 0) ? 'halytys' : 'kello', .5, q <= 2 ? 1.35 : 1); navigator.vibrate?.(fast ? 30 : tick > 5 ? [120, 60, 120] : 60); c.textContent = q; if (!calm) c.animate([{ transform: 'scale(1.35)', opacity: .5 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)' }); }

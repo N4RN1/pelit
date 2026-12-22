@@ -120,6 +120,8 @@ if __name__ == '__main__':
         ch = [('D3', 0, .6), ('A3', .02, .5), ('G3', .48, .5), ('A3', .96, .6), ('E4', .98, .4), ('D3', 1.28, .7), ('A3', 1.3, .6), ('D4', 1.32, .6), ('D3', 1.92, .8), ('A3', 1.945, .7), ('D4', 1.97, .7), ('F#4', 1.995, .7), ('A4', 2.02, .75), ('D5', 2.045, .8)]
         save('voitto', play([(a, t, .85 if t < 1.9 else 1) for a, t in mel] + ch, 5., .24, 1.3), -18.5)
         save('havio', play([('A4', 0, .7), ('F4', .26, .65), ('E4', .52, .6), ('D4', .84, .7), ('A3', .86, .5), ('D3', .88, .5)], 3.6, .26, 1.4), -21)
+    if do('varoitus'):  # aikaa jäljellä 20 %
+        k = play([('A5', .0, .95), ('E5', .17, .95), ('A4', .175, .5)], 1.5, .16, .7); w = np.zeros(k.shape[1]); put(w, tick(.9, 1.4), 0, .55); put(w, tick(.7, 1.4), .17, .55); save('varoitus', k + w, -17)
     if do('laava'):
         d = 1.6; t = T(d); save('savu', room(filt(R.standard_normal(len(t)), 350, 2600) * np.sin(np.pi * (t / d) ** .5) ** 3 * .5 + rumble(d) * np.exp(-t / .5) * .5, .2, .8), -25)
         d = 2.2; t = T(d); b = rumble(d, 110) * np.exp(-t / .62) * 1.1 + crackle(d, 40, 500, 5200) * np.exp(-t / .5) * 2.2 + filt(R.standard_normal(n(d)), 260, 900) * np.exp(-t / .4) * .5; b[-n(.3):] *= np.linspace(1, 0, n(.3)); put(b, tile(.5, 1.5), 0, .9); put(b, tile(.62, 1.5), .09, .5); save('laava', room(b, .2, .9), -17)
