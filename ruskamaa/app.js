@@ -552,7 +552,7 @@ function connect(code, token) {
 function dial() {
   const n = net; if (!n) return; clearTimeout(n.re); if (n.es) n.es.close(); n.last = Date.now();
   const es = n.es = new EventSource(`${API}virta?k=${n.code}&t=${n.token}${document.hidden ? '&h=1' : ''}`), n0 = (n.halt = false), on = (k, f) => es.addEventListener(k, e => { if (net !== n || n.es !== es) return; n.last = Date.now(); if (n.down) { n.down = false; if (game && !$('dock').hidden) dock(); } f(JSON.parse(e.data)); });
-  on('pulssi', () => {}); on('tila', gotState); on('huone', gotRoom); on('siirto', gotMove);
+  on('pulssi', () => {}); on('tila', gotState); on('huone', gotRoom); on('siirto', gotMove); on('viesti', gotSay);
   on('korvattu', () => { n.halt = true; es.close(); clearTimeout(n.re); pill('Peli on auki toisessa ikkunassa', '', 6000); });
   on('loppu', d => { forget(n.code); hangUp(); home(); pill(d.m, 'gd', 4000); });
   es.onerror = () => { if (net !== n || n.es !== es) return; es.close(); n.down = true; if (game && phase === 'bot') dock(); clearTimeout(n.re); n.re = setTimeout(dial, 2500); };
@@ -753,6 +753,7 @@ function pzResult(good, sc, th, ans) {
   if (c.used) { if (good) c.got++; else c.miss++; } if (!good) pz.miss++; const dead = c.used && (c.mode === 'putki' ? !good : c.miss >= 3 || Date.now() > c.end), b = (a, t, k) => `<button class="${k}" data-a="${a}">${t}</button>`;
   el.hidden = false; el.innerHTML = `<h3>${good ? 'Oikein!' : game.over && sc[0] === sc[1] ? 'Tasapeli ei riitä' : 'Ei aivan'}<span class="${good ? 'ga' : 'gd'}">${sc[0]}–${sc[1]}</span></h3><p>${good ? `${why ? `Siirtosi ${why}. ` : ''}${ans && z.L === 2 ? 'Vastustajan paras vastauskaan ei auttanut. ' : ''}Teemana oli <b>${PZ.THEMES[z.th].toLowerCase()}</b>.` : game.over ? `${ans ? 'Vastustaja vastasi parhaalla siirrollaan. ' : ''}Loppulaskennassa voitto jäi saamatta.` : 'Vastustajan vastauksen jälkeen et voi enää varmistaa voittoa.'}</p>${txt ? `<p class="why">${txt}</p>` : ''}
   <div class="row">${dead ? b('sol', 'Ratkaisu', 'alt') + b('end', 'Tulos', 'go') : c.used ? b('next', 'Seuraava', 'go') : good ? b('home', 'Puzzlet', 'alt') + b(c.mode === 'paiva' ? 'more' : 'next', c.mode === 'paiva' ? 'Lisää puzzleja' : 'Seuraava', 'go') : b('sol', 'Ratkaisu', 'alt') + b('again', 'Yritä uudelleen', 'go')}</div>`;
+  if (good && c.mode === 'paiva' && !pz.shown) { const s = document.createElement('button'); s.className = 'alt'; s.textContent = 'Jaa tulos'; s.onclick = async e => { e.stopPropagation(); const n = pz.miss + 1, q = streak(c.date), text = `Ruskamaan päivän puzzle ${nice(c.date)}\n${n <= 6 ? '🟥'.repeat(n - 1) + '🟩' : `${n}. yritys 🟩`}${pz.hint ? ' vihjeellä' : ''}${q > 1 ? `\n🔥 ${q} päivää putkeen` : ''}`, url = location.origin + location.pathname; try { if (navigator.share) return await navigator.share({ text, url }); await navigator.clipboard.writeText(text + '\n' + url); pill('Tulos kopioitu'); } catch (x) { if (x.name !== 'AbortError') pill('Jakaminen ei onnistunut'); } }; el.querySelector('.row').prepend(s); }
   if (dead && good) el.querySelector('[data-a=sol]').remove(); pzAct(el, c); fit(); if (good) { if (c.mode === 'paiva' && txt) confetti(); achCheck(2600); }
 }
 function pzAct(el, c) { el.onclick = e => { const a = e.target.dataset.a; if (!a) return; el.onclick = null; ({ again: pzLoad, sol: pzSolve, home, more: () => pzNext({ mode: 'luokitus' }), next: () => pzNext(c), end: () => pzRunEnd(c) })[a](); }; }
@@ -789,6 +790,25 @@ $('statB').onclick = achSheet;
 function confetti() { // voiton kunniaksi
   if (calm) return; const e = document.createElement('div'); e.className = 'conf'; const col = ['#ff8a24', '#ffd23f', '#a9d35f', '#7dbcf5', '#ff7f9c']; e.innerHTML = Array.from({ length: 46 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${col[i % 5]};animation-delay:${Math.random() * .7}s;animation-duration:${1.8 + Math.random() * 1.4}s;--r:${Math.random() * 900 - 450}deg;--x:${Math.random() * 120 - 60}px"></i>`).join(''); document.body.append(e); setTimeout(() => e.remove(), 4200);
 }
+
+/* ---------- Pikaviestit nettipelissä ---------- */
+const SAY = ['👏', '😂', '😱', '🤔', '😤', '🔥', 'Hyvä siirto!', 'Hupsista', 'Hetki vielä', 'Kiitos pelistä!'];
+let sayT = 0;
+function sayMenu() { sheet(`<h2>Pikaviesti</h2><div class="says">${SAY.map((t, i) => `<button class="${i < 6 ? 'em' : ''}" data-i="${i}">${t}</button>`).join('')}</div><div class="stack2"><button class="alt" id="sX">Sulje</button></div>`); $('sX').onclick = closeSheet; document.querySelector('.says').onclick = e => { const b = e.target.closest('button'); if (!b) return; closeSheet(); if (Date.now() - sayT < 2500) return pill('Odota hetki ennen seuraavaa viestiä'); sayT = Date.now(); act('viesti', { v: +b.dataset.i }); }; }
+function gotSay({ p, v }) { // puhekupla lähettäjän pistekortin alle
+  if (!SAY[v] || !game || $('hud').hidden) return; const s = $('seats').children[p]; if (!s) return; document.querySelectorAll(`.bub[data-p="${p}"]`).forEach(q => q.remove()); const r = s.getBoundingClientRect(), b = document.createElement('div'); b.className = 'bub' + (v < 6 ? ' em' : ''); b.dataset.p = p; b.textContent = SAY[v]; document.body.append(b);
+  const w = b.offsetWidth; b.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px'; b.style.top = r.bottom + 8 + 'px'; if (mode === 'iso') { b.style.left = r.left - w - 22 + 'px'; b.style.top = r.top + 4 + 'px'; } if (p !== me) snd('folk'); setTimeout(() => b.remove(), 3600);
+}
+$('sayB').onclick = sayMenu;
+
+/* ---------- Kuvalliset säännöt ---------- */
+function howSheet() {
+  const id = n => T.findIndex(d => d.id === n), P = [['kulma-tie', 0, 'Aseta laatta', 'Nosta laatta ja aseta se pöydällä olevan viereen. Reunojen pitää sopia yhteen: tie tiehen, linna linnaan, pelto peltoon.', null], ['päätylinna', 0, 'Lähetä kulkija', 'Voit asettaa kulkijan juuri asettamallesi laatalle, jos alueella ei ole vielä ketään. Sinulla on seitsemän kulkijaa.', [.5, .2, 0]], ['linna3-portti-aitta', 0, 'Valmista alueita', 'Valmis linna tuo 2 pistettä laatalta ja vaakunasta 2 lisää. Valmis tie tuo pisteen laatalta. Saat kulkijan takaisin.', null], ['kirkko-tie', 0, 'Ympäröi kirkko', 'Kirkko tuo 9 pistettä, kun sen ympärillä on laatta joka suunnassa. Leikkipuisto toimii samoin, mutta sinne pääsee vain apostoli.', [.62, .55, 0]], ['suora', 1, 'Mene pellolle', 'Pellolla makaava kulkija jää sinne pelin loppuun asti. Se tuo 3 pistettä jokaisesta pellon viereisestä valmiista linnasta.', [.3, .5, 1]]];
+  sheet(`<h2>Näin pelaat</h2><div class="how">${P.map(p => `<div><canvas width="200" height="200"></canvas><span><b>${p[2]}</b>${p[3]}</span></div>`).join('')}</div><p style="margin-top:14px"><b>Voittaja</b> on se, jolla on eniten pisteitä, kun laatat loppuvat. Keskeneräisistä alueista saa lopussa vähemmän pisteitä. Jos samalla alueella on monen kulkijoita, pisteet saa se, jolla niitä on eniten.</p><div class="stack2"><button class="go" id="hP">Pelaa helppo harjoituspeli</button><button class="alt" id="hX">Sulje</button></div>`);
+  $('sheet').querySelectorAll('.how canvas').forEach((c, i) => { const [n, r, , , f] = P[i], x = c.getContext('2d'); x.drawImage(ART.sprite(Math.max(0, id(n)), r, 200, true), 0, 0); if (f) ART.folk(x, f[0] * 200, f[1] * 200, 72, 0, { lie: !!f[2] }); });
+  $('hX').onclick = closeSheet; $('hP').onclick = () => { if (mem.get('game', null)) { pill('Sinulla on peli kesken. Pelaa tai poista se ensin.', '', 3500); return go2('pelaa'), closeSheet(); } closeSheet(); solo(); lesson = null; reviews = []; game = new X.Game({ np: 2, river: true, hermit: false, farm: false, short: true, aito: false, v: 2, seed: (Math.random() * 2 ** 31) | 0 }); game.lv = [0]; game.coach = true; enter(); saveGame(); };
+}
+$('howB').onclick = howSheet;
 
 /* ---------- Siirron peruminen, paluuele ja etenemisen siirto ---------- */
 const canUndo = () => !net && !lesson && !!game && !game.camp && !game.pz && !game.over && phase === 'mine' && game.log.length >= S().np;

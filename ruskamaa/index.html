@@ -54,6 +54,7 @@ p{margin:0}
 <div id="panel"></div>
 <div id="hud" hidden>
   <div id="seats"></div>
+  <button id="sayB" aria-label="Pikaviesti"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11h-8l-5 4v-4H4zM8.500 10.500h.01M12 10.500h.01M15.500 10.500h.01"/></svg></button>
   <button id="menuB" aria-label="Valikko"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </div>
 
@@ -164,7 +165,7 @@ p{margin:0}
       <button class="door" id="zFast"><span class="num"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4l2.500 2M9.500 2.500h5"/></svg></span><span><b>Pikaputki</b><small id="zF"></small></span></button>
       <h2>Harjoittele teemaa</h2><div id="zT"></div><button class="alt" id="zLes">Strategiaharjoitukset</button></section></div>
   </div>
-  <div class="links"><button id="statB">Tilastot ja saavutukset</button><button id="moveB">Siirrä eteneminen</button></div>
+  <div class="links"><button id="howB">Näin pelaat</button><button id="statB">Tilastot ja saavutukset</button><button id="moveB">Siirrä eteneminen</button></div>
   <div class="wrap">
     <section><h2>Kaverien kanssa netissä</h2><div class="pair"><button class="go" id="nNew">Luo peli</button><button class="alt" id="nJoin">Liity koodilla</button></div><div id="nList"></div><p class="tip" style="margin-top:7px">2–5 pelaajaa, jokainen omalla puhelimellaan. Pelatkaa kerralla tai siirto silloin tällöin.</p></section>
     <section><h2>Tietokonetta vastaan</h2><div id="sSolo"></div><div class="seg" id="nP"></div><div id="bots"></div></section>
@@ -180,6 +181,11 @@ p{margin:0}
 <style>
 /* Alkunäyttö ja kampanja */
 #home[data-v=alku]>:not(#hero):not(#doors):not(.links),#home[data-v=pelaa]>:is(#doors,#camp,#pzl,.links),#home[data-v=kampanja]>:not(#camp),#home[data-v=puzzlet]>:not(#pzl){display:none}
+.says{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}.says button{grid-column:span 3;min-height:50px;border-radius:13px;background:#1f5660;font-weight:700}.says .em{grid-column:span 1;font-size:28px}
+.bub{position:fixed;z-index:4;background:#fff6e2;color:#2b1204;font-weight:800;border-radius:14px;padding:6px 13px;box-shadow:0 5px 16px rgba(0,0,0,.4);animation:bub .22s ease-out;pointer-events:none}.bub.em{font-size:32px;line-height:1.15;padding:4px 10px}@keyframes bub{from{transform:scale(.6);opacity:0}}
+#sayB{display:none;flex:none;width:46px;border-radius:12px;background:rgba(13,47,55,.92);place-items:center}.net~#sayB{display:grid}.tall #hud .net~#sayB{height:52px}
+.how{display:grid;gap:12px}.how>div{display:grid;grid-template-columns:92px 1fr;gap:13px;align-items:center}.how canvas{width:92px;height:92px;border-radius:9px;display:block}.how span{font-size:16.5px;line-height:1.32}.how b{display:block;font-size:19px;color:#fff3d2}
+#howB{min-height:44px;padding:0 14px;color:var(--dim);font-weight:700;font-size:16px;text-decoration:underline;text-underline-offset:3px}
 .links{display:flex;flex-wrap:wrap;justify-content:center;margin:2px auto 0}#moveB,#statB{min-height:44px;padding:0 14px;color:var(--dim);font-weight:700;font-size:16px;text-decoration:underline;text-underline-offset:3px}
 .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.nums div{background:var(--deep);border-radius:14px;padding:9px 6px;text-align:center}.nums b{display:block;font-size:25px;line-height:1.1;font-variant-numeric:tabular-nums lining-nums}.nums small{color:var(--dim);font-size:15px}
 .ach{display:grid;gap:8px}.ach>div{display:grid;grid-template-columns:28px 1fr auto;gap:11px;align-items:center;background:#1a4e58;border-radius:14px;padding:9px 13px}.ach .star{width:28px;height:28px}.ach>div:not(.on) b{color:var(--dim)}.ach b{display:block;line-height:1.15}.ach small{display:block;font-size:15px;line-height:1.25;color:var(--dim)}.ach em{font-style:normal;font-weight:700;color:var(--dim);font-variant-numeric:tabular-nums}.ach i{display:block;height:6px;border-radius:3px;background:var(--deep);margin-top:6px;overflow:hidden}.ach u{display:block;height:100%;background:var(--ochre);border-radius:3px}
@@ -262,14 +268,14 @@ body.jarvi{--lake:#22698d;--deep:#0c3450;--panel:#124663;--line:#2f7295}.jarvi .
 </style>
 <div id="veil" hidden><div id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div></div>
 
-<script src="engine.js?v=11"></script>
-<script src="art.js?v=11"></script>
-<script src="coach.js?v=11"></script>
-<script src="lessons.js?v=11"></script>
-<script src="puzzle.js?v=11"></script>
-<script src="kampanja.js?v=11"></script>
-<script src="kartta.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="engine.js?v=12"></script>
+<script src="art.js?v=12"></script>
+<script src="coach.js?v=12"></script>
+<script src="lessons.js?v=12"></script>
+<script src="puzzle.js?v=12"></script>
+<script src="kampanja.js?v=12"></script>
+<script src="kartta.js?v=12"></script>
+<script src="app.js?v=12"></script>
 <style>
 /* ---------- Leveät näytöt: ohjaimet paneelissa oikealla (tietokone, iPad vaaka, puhelin vaaka) ---------- */
 .side{--sr:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-left,0px);--pw:calc(clamp(270px,34vw,310px) + var(--sr))}
@@ -293,7 +299,7 @@ body.jarvi{--lake:#22698d;--deep:#0c3450;--panel:#124663;--line:#2f7295}.jarvi .
 .tall #seats .seat canvas,.tall #seats.many canvas{width:34px;height:39px;grid-row:1;grid-column:1}
 .tall #seats .seat em{display:block;grid-column:2;grid-row:1;font-size:18px;margin:0;overflow:hidden;text-overflow:ellipsis}
 .tall #seats .seat small{grid-column:3;grid-row:1;font-size:16px}.tall #seats .seat b,.tall #seats.many b{grid-column:4;grid-row:1;font-size:27px;min-width:1.6em;text-align:right}
-.tall #menuB{height:52px}
+.tall #menuB{height:52px}.tall #hud:has(.net){flex-wrap:wrap}
 .side #dock #main{grid-template-columns:64px 1fr;gap:9px 12px}.side #hand{width:64px;height:64px}.side #main>div{display:contents}.side #acts{grid-column:1/3;margin:0}
 .side #sayrow{flex-wrap:wrap}.side:not(.tall) #dock{overflow-y:auto;scrollbar-width:none;pointer-events:auto;touch-action:pan-y}
 .tall #dock #main{grid-template-columns:104px 1fr;gap:12px 14px}.tall #hand{width:104px;height:104px}.tall #say{font-size:20px}.tall #clock{font-size:26px}

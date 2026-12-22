@@ -120,6 +120,7 @@ const act = {
     if (need > 0) fail(`Odotetaan vielä ${Math.ceil(need / 1000)} s`); q.sub = true; castRoom(r); bots(r);
   },
   palaa(r, p) { if (p.sub) { p.sub = false; p.miss = 0; r.think++; if (r.game && r.players[r.game.S.turn] === p) r.turnAt = Date.now(); castRoom(r); } },
+  viesti(r, p, d) { const n = Date.now(); if (!r.game || !Number.isInteger(d.v) || d.v < 0 || d.v > 9 || n - (p.said || 0) < 2000) return; p.said = n; cast(r, 'viesti', { p: r.players.indexOf(p), v: d.v }); },
   nakyvissa(r, p, d) { p.hidden = !d.v; },
   ilmoitus(r, p, d) { if (d.sub && !push.check(d.sub)) fail('Ilmoitukset eivät toimi tällä selaimella'); p.push = push.check(d.sub); },
   uusi(r, p) { host(r, p); if (!r.game || !r.game.over) fail('Peli on vielä kesken'); r.game = null; r.think++; r.players = r.players.filter(q => !q.left); r.players.push(r.players.shift()); r.players.forEach(q => q.sub = false); sync(r); },
