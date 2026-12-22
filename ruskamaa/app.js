@@ -684,9 +684,10 @@ function pzHome() {
   FOLKS[1] = RED; const d = pzMem(); $('zR').textContent = d.r; $('zRs').textContent = d.n ? `${d.ok}/${d.n} oikein ensimmäisellä yrityksellä` : 'Taso mukautuu osaamiseesi'; $('zB').textContent = d.best ? `Ennätys ${d.best}` : 'Yksi virhe lopettaa putken'; $('zF').textContent = d.fast ? `Ennätys ${d.fast}` : 'Viisi minuuttia, kolme virhettä';
   $('zT').innerHTML = Object.entries(PZ.THEMES).map(([k, n]) => `<button data-t="${k}">${n}</button>`).join(''); getPool().catch(() => 0); dayCard();
 }
+function tillNew() { const [h, m] = new Date().toLocaleTimeString('fi-FI', { timeZone: 'Europe/Helsinki', hour: '2-digit', minute: '2-digit', hour12: false }).split(/\D/).map(Number), k = 1440 - (h % 24) * 60 - m; return k >= 60 ? `${Math.floor(k / 60)} t ${k % 60} min` : `${k} min`; }
 async function dayCard() {
   const paint = () => {
-    const t = today.tanaan, d = pzMem().day, z = today.z, done = d.done[t], s = streak(t); $('zWeek').hidden = false; $('zDt').textContent = nice(t); $('zDs').textContent = !z ? 'Puzzlea lasketaan vielä. Kokeile hetken päästä uudelleen.' : done ? 'Ratkaistu! Uusi puzzle tulee keskiyöllä.' : aim(z); $('zDgo').disabled = !z; $('zDgo').textContent = done ? 'Katso uudelleen' : 'Ratkaise'; $('zDgo').className = done ? 'alt' : 'go';
+    const t = today.tanaan, d = pzMem().day, z = today.z, done = d.done[t], s = streak(t); $('zWeek').hidden = false; $('zDt').textContent = nice(t); $('zDs').textContent = !z ? 'Puzzlea lasketaan vielä. Kokeile hetken päästä uudelleen.' : done ? `Ratkaistu! Uusi puzzle ${tillNew()} päästä.` : aim(z); $('zDgo').disabled = !z; $('zDgo').textContent = done ? 'Katso uudelleen' : 'Ratkaise'; $('zDgo').className = done ? 'alt' : 'go';
     $('zStr').innerHTML = !s ? '' : `<b>${s}</b><span>${s === 1 ? 'päivä' : 'päivää'} putkeen</span>`; $('zStr').classList.toggle('on', !!done);
     $('zWeek').innerHTML = [6, 5, 4, 3, 2, 1, 0].map(n => { let q = t; for (let i = 0; i < n; i++) q = dayBefore(q); return `<button data-d="${q}" ${today.paivat.includes(q) ? '' : 'disabled'} class="${d.done[q] ? 'on' : ''}${n ? '' : ' now'}" aria-label="${nice(q)}${d.done[q] ? ', ratkaistu' : ''}"><small>${['su', 'ma', 'ti', 'ke', 'to', 'pe', 'la'][new Date(q + 'T12:00:00Z').getUTCDay()]}</small><i>${d.done[q] ? '✓' : +q.slice(8)}</i></button>`; }).join(''); if (z) miniBoard($('zMini'), z);
   };
@@ -777,7 +778,7 @@ function record() { // päättynyt peli tilastoihin, sama nettipeli vain kerran
 }
 const ACH = () => {
   const s = stats(), b = camp(), p = pzMem(), n = Object.keys(p.solved).length, boss = i => b[LANDS[i].foes[4].id] & 1;
-  return [['Ensimmäinen laatta', 'Pelaa peli loppuun', s.g, 1], ['Voittaja', 'Voita 10 peliä', s.w, 10], ['Linnanherra', 'Valmista 8 laatan linnake', s.city, 8], ['Tietyömaa', 'Valmista 8 laatan tie', s.road, 8], ['Peltojen valtias', 'Saa pelloista 21 pistettä yhdessä pelissä', s.field, 21], ['Satanen', 'Saa 100 pistettä yhdessä pelissä', s.hi, 100], ['Napakymppi', 'Täytä 25 aukkoa, jonka joka sivulla on laatta', s.full, 25],
+  return [['Ensimmäinen laatta', 'Pelaa peli loppuun', s.g, 1], ['Voittaja', 'Voita 10 peliä', s.w, 10], ['Linnanherra', 'Valmista 8 laatan linnake', s.city, 8], ['Tietyömaa', 'Valmista 8 laatan tie', s.road, 8], ['Peltojen valtias', 'Saa pelloista 21 pistettä yhdessä pelissä', s.field, 21], ['Satanen', 'Saa 100 pistettä yhdessä pelissä', s.hi, 100], ['Napakymppi', 'Täytä 10 aukkoa, jonka joka sivulla on laatta', s.full, 10],
     ['Järven sankari', 'Voita Ahti', boss(0), 1], ['Aavikon sankari', 'Voita Dyyni', boss(1), 1], ['Vuoren sankari', 'Voita Hiisi', boss(2), 1], ['Palovartija', 'Pelasta 10 savuavaa ruutua', s.doused, 10], ['Tähtitaivas', 'Kerää kaikki 45 tähteä', LANDS.reduce((a, l) => a + starsIn(l), 0), 45],
     ['Pähkäilijä', 'Ratkaise 25 puzzlea', n, 25], ['Mestariratkoja', 'Ratkaise 150 puzzlea', n, 150], ['Viikon putki', 'Ratkaise päivän puzzle 7 päivänä peräkkäin', p.day.max, 7], ['Kuukauden putki', 'Ratkaise päivän puzzle 30 päivänä peräkkäin', p.day.max, 30], ['Terävä silmä', 'Nosta puzzleluokitus 1200:aan', p.r, 1200], ['Pysäyttämätön', 'Ratkaise 10 puzzlea yhdessä putkessa', p.best, 10]].map(([a, t, v, g]) => ({ a, t, v: Math.min(v, g), g, on: v >= g }));
 };
@@ -815,6 +816,10 @@ const canUndo = () => !net && !lesson && !!game && !game.camp && !game.pz && !ga
 function undoMove() { // takaisin omaan edelliseen vuoroon
   if (!canUndo()) return; const g = copy(S().np); g.lv = game.lv; g.coach = game.coach; game = g; reviews = reviews.filter(q => q.n < g.log.length); closeSheet(); $('coach').hidden = true; run++; V = { S: S(), last: [] }; anims.length = 0; saveGame(); hud(); mine(); pill('Siirto peruttu');
 }
+let awake = null; // näyttö ei sammu kesken pelin
+async function stayAwake() { const want = $('home').hidden && document.visibilityState === 'visible'; try { if (want && !awake && navigator.wakeLock) { awake = await navigator.wakeLock.request('screen'); awake.addEventListener('release', () => awake = null); } else if (!want && awake) await awake.release(); } catch {} }
+setInterval(stayAwake, 5000);
+document.addEventListener('visibilitychange', () => { if (document.hidden || $('home').hidden) return; const v = $('home').dataset.v; if (v === 'puzzlet') dayCard(); else if (v === 'alku') doors(); }); // päivä on voinut vaihtua
 const deepIn = () => $('home').hidden || $('home').dataset.v !== 'alku' || !$('veil').hidden;
 function guard() { if (deepIn() && !(history.state && history.state.g)) try { history.pushState({ g: 1 }, ''); } catch {} }
 addEventListener('popstate', () => { // puhelimen paluuele vie pelissä taaksepäin eikä ulos sivulta
