@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="fi"><head><meta charset="utf-8">
+<title>Impostori-seurapeli</title>
+<meta name="claude:search" content="Suomenkielinen impostori-sanapeli, jota pelataan porukalla yhdellä puhelimella. Pelaajat katsovat vuorollaan salaisen sanan, impostori ei saa sitä, ja lopuksi äänestetään. Tomaatinpunainen ja pinkki ulkoasu, piirretyt naamat. Party game, pass and play, imposter word game, undercover, spyfall.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Outfit:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light;--red:#f4472f;--ink:#2b0a1a;--pink:#ffbcd4;--pale:#fff1f4;--sun:#ffd43b;--big:"Dela Gothic One","Arial Black",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--red);color:var(--ink);font:17px/1.45 Outfit,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,p{margin:0}h1,h2{font:400 clamp(34px,10vw,50px)/1.05 var(--big);text-wrap:balance;overflow-wrap:anywhere}
+h3{font-size:19px;font-weight:700;margin-bottom:10px}
+button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer;border:0;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+[hidden]{display:none!important}
+.go{width:100%;min-height:60px;border-radius:18px;background:var(--ink);color:#fff;font-weight:700;font-size:20px;padding:10px 18px}
+.go:disabled{opacity:.35;cursor:default}.go:active:not(:disabled){transform:translateY(2px)}
+.alt{width:100%;background:none;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<main id="setup">
+<style>
+#setup{padding-bottom:104px}
+.hero{text-align:center;padding-top:22px;overflow:hidden}
+.hero svg{display:block;width:100%;max-width:620px;margin:6px auto 0}
+.sheet{background:var(--pale)}.sheet>div{max-width:620px;margin:auto;padding:26px 18px;display:grid;gap:30px}
+.pl{display:grid;gap:8px}.pl div{display:grid;grid-template-columns:48px 1fr 44px;align-items:center;gap:8px;background:var(--pink);border-radius:16px;padding:4px 4px 0 8px;overflow:hidden}
+.pl svg{width:48px;display:block}.pl input{border:0;background:none;height:48px;font-weight:600;font-size:18px;outline-offset:-4px}
+.pl input::placeholder{color:#7d3b56}.pl button{background:none;font-size:24px}
+.add{margin-top:8px;width:100%;border-radius:16px;background:none;border:2px dashed var(--ink);font-weight:700}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{border-radius:14px;padding:8px 14px;background:#fff;border:2px solid var(--ink);font-weight:600}
+.chips button[aria-pressed=true]{background:var(--ink);color:#fff}
+.note{margin-top:10px;font-size:16px;color:#6b2a45}
+details{border-top:2px solid var(--ink);padding-top:12px}summary{font-weight:700;font-size:19px;min-height:36px;cursor:pointer}
+details ol{padding-left:22px;margin:8px 0}details li{margin-bottom:8px}
+textarea{width:100%;min-height:120px;border:2px solid var(--ink);border-radius:14px;padding:12px;background:#fff;margin-top:8px}
+.bar{position:fixed;inset:auto 0 0;padding:12px 18px calc(12px + env(safe-area-inset-bottom,0px));background:var(--red);z-index:2}.bar .go{display:block;max-width:584px;margin:auto}
+</style>
+<header class="hero"><h1>Impostori</h1><p>Yksi teistä ei tiedä sanaa.</p><svg id="heroart" viewBox="0 0 400 190" role="img" aria-label="Viisi pelaajaa rivissä, keskimmäisellä naamio"></svg></header>
+<div class="sheet"><div>
+<section><h3 id="pcount">Pelaajat</h3><div class="pl" id="pl"></div><button class="add" id="add">Lisää pelaaja</button><p class="note">Laita pelaajat istumajärjestykseen, niin puhelin kiertää suoraan vieruskaverille.</p></section>
+<section><h3>Impostoreita</h3><div class="chips" id="num"></div></section>
+<section><h3>Impostori näkee</h3><div class="chips" id="hint"></div><p class="note" id="hintnote"></p></section>
+<section><h3>Sanat</h3><div class="chips" id="cats"></div><p class="note" id="catnote"></p>
+<details style="margin-top:16px"><summary>Omat sanat</summary><p>Yksi sana riville. Vihjeen voi lisätä kauttaviivalla: kaverin auto / ruoste</p><textarea id="own" aria-label="Omat sanat"></textarea></details></section>
+<section><h3>Keskusteluaika</h3><div class="chips" id="time"></div></section>
+<details><summary>Näin pelataan</summary><ol><li>Puhelin kiertää. Jokainen katsoo korttinsa salaa. Muut näkevät saman sanan, impostori ei.</li><li>Kukin sanoo vuorollaan yhden sanaan liittyvän vihjeen. Liian selvä vihje auttaa impostoria, liian outo herättää epäilyksiä.</li><li>Keskustelkaa ja osoittakaa epäiltyä yhtä aikaa. Eniten ääniä saanut paljastetaan.</li><li>Kiinni jäänyt impostori saa vielä arvata sanan. Jos arvaus osuu, impostori voittaa.</li></ol><p>Pisteet: muut saavat voitosta 1 pisteen, impostori 2.</p></details>
+<button class="alt" id="zero" hidden>Nollaa pisteet</button>
+</div></div>
+<div class="bar"><button class="go" id="start">Jaa sanat</button></div>
+</main>
+
+<main id="play" hidden>
+<style>
+#play{min-height:100%;max-width:560px;margin:auto;padding:14px 18px 22px;display:flex;flex-direction:column;gap:16px;text-align:center}
+#play .top{display:flex;justify-content:space-between;align-items:center;font-weight:600}#play .top button{background:none;font-weight:600;padding:0 4px}
+#play .mid{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px}
+#play .face{width:min(56vw,230px);display:block}
+.card{position:relative;flex:1;min-height:340px;max-height:560px;width:100%;border-radius:28px;background:var(--pale);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;padding:0;display:block}
+.in{position:absolute;inset:0 0 88px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:20px}
+.in b{font:400 var(--fs,44px)/1.1 var(--big);overflow-wrap:anywhere;max-width:100%}
+.cover{position:absolute;inset:0;background:var(--red);border-radius:28px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;transition:transform .22s ease-out}
+.cover svg{width:min(74%,300px);display:block}.cover span{width:100%;background:var(--ink);color:#fff;font-weight:700;font-size:19px;height:80px;display:grid;place-items:center}
+.card.on .cover{transform:translateY(calc(-100% + 80px))}.card.on .cover svg{visibility:hidden}
+.clock{font:400 clamp(72px,25vw,124px)/1 var(--big);font-variant-numeric:tabular-nums}
+.who{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;width:100%}
+.who button{background:var(--pale);border-radius:18px;padding:8px 6px 10px;font-weight:600;overflow:hidden;overflow-wrap:anywhere;line-height:1.2}#play .who svg{width:72px;display:block;margin:0 auto 6px}
+.who button[aria-pressed=true]{background:var(--ink);color:#fff}
+.word{background:var(--pale);color:var(--ink);border-radius:20px;padding:14px 20px;width:100%}.word b{display:block;font:400 30px/1.15 var(--big);overflow-wrap:anywhere}
+.sc{list-style:none;margin:0;padding:0;width:100%;text-align:left}.sc li{display:flex;justify-content:space-between;gap:12px;padding:7px 2px;border-bottom:2px solid currentColor;font-weight:600}
+.faces{display:flex;justify-content:center;flex-wrap:wrap;width:100%}.faces svg{width:min(34vw,150px)}
+body[data-v=pass],body[data-v=vote]{background:var(--pink)}body[data-v=crew]{background:var(--sun)}body[data-v=imp]{background:var(--ink);color:#fff}
+body[data-v=imp] #play .go{background:var(--red);color:var(--ink)}
+.btns{display:grid;gap:6px}
+</style>
+<div id="stage" style="display:contents"></div>
+</main>
+
+<script>
+{
+const W={
+"Ruoka":`Pizza/juusto/Hampurilainen,Makaronilaatikko/uuni/Lasagne,Jäätelö/kesä/Pirtelö,Sushi/riisi/Nuudelit,Karjalanpiirakka/ohut/Lihapiirakka,Pannukakku/hillo/Vohveli,Lihapulla/pyöreä/Nakki,Suklaa/ruskea/Karkki,Popcorn/pamahdus/Sipsit,Kaurapuuro/aamu/Murot,Mansikka/punainen/Vadelma,Banaani/kuori/Ananas,Avokado/kivi/Mango,Kebab/yö/Taco,Hernekeitto/torstai/Lohikeitto,Kananmuna/hauras/Juusto,Ketsuppi/pullo/Sinappi,Kahvi/tauko/Tee,Energiajuoma/väsymys/Limsa,Korvapuusti/tuoksu/Donitsi,Sipuli/kerros/Valkosipuli,Hunaja/tahmea/Siirappi`,
+"Eläimet":`Pingviini/liukas/Hylje,Kirahvi/korkea/Seepra,Norsu/muisti/Sarvikuono,Hirvi/tie/Poro,Karhu/uni/Susi,Hyttynen/ääni/Ampiainen,Kissa/oma tahto/Koira,Siili/pallo/Orava,Pöllö/viisas/Haukka,Hai/evä/Delfiini,Mustekala/lonkero/Meduusa,Kilpikonna/hidas/Etana,Papukaija/toisto/Tukaani,Lepakko/luola/Rotta,Laiskiainen/rento/Koala,Kameli/kuiva/Laama,Lehmä/täplä/Hevonen,Kukko/herätys/Ankka,Käärme/hiljainen/Lisko,Krokotiili/hampaat/Dinosaurus,Muurahainen/ahkera/Hämähäkki,Kenguru/tasku/Jänis`,
+"Paikat":`Uimahalli/kloori/Uimaranta,Lentokenttä/odotus/Rautatieasema,Kirjasto/hiljaisuus/Kirjakauppa,Huvipuisto/jono/Tivoli,Sairaala/käytävä/Terveysasema,Elokuvateatteri/pimeä/Teatteri,Kuntosali/peili/Urheiluhalli,Huoltoasema/matka/Autopesula,Eläintarha/aita/Maatila,Hotelli/avain/Hostelli,Autiotalo/narina/Linna,Autiosaari/yksin/Viidakko,Koulu/kello/Yliopisto,Ruokakauppa/lista/Tori,Kampaamo/muutos/Kauneushoitola,Kirkko/kaiku/Museo,Avaruusasema/kaukana/Kuu,Vankila/lukko/Poliisiasema,Laskettelukeskus/rinne/Jäähalli,Hissi/kiusallinen/Liukuportaat,Parkkihalli/numero/Autotalli,Hammaslääkäri/ääni/Lääkäri`,
+"Esineet":`Kännykkä/näyttö/Tabletti,Sateenvarjo/tuuli/Sadetakki,Hammasharja/kahdesti/Hiusharja,Jääkaappi/valo/Pakastin,Peili/totuus/Ikkuna,Kaukosäädin/hukassa/Peliohjain,Herätyskello/ärsyttävä/Rannekello,Tyyny/pehmeä/Peitto,Sakset/kaksi/Veitsi,Imuri/johto/Pölynsuojus,Tikkaat/askel/Portaat,Kynttilä/tunnelma/Taskulamppu,Reppu/selkä/Matkalaukku,Kuulokkeet/oma rauha/Kaiutin,Silmälasit/kirkas/Aurinkolasit,Vasara/isku/Ruuvimeisseli,Vessapaperi/rulla/Talouspaperi,Pesukone/pyörii/Astianpesukone,Akku/loppu/Laturi,Avain/pieni/Lukko,Villasukat/lahja/Lapaset,Polkupyörä/tasapaino/Sähköpotkulauta`,
+"Suomi":`Sauna/höyry/Palju,Juhannus/järvi/Vappu,Mökki/rauha/Teltta,Salmiakki/musta/Lakritsi,Joulupukki/parta/Tonttu,Revontulet/taivas/Ilotulitus,Ruisleipä/tumma/Näkkileipä,Kantele/kieli/Kitara,Avanto/rohkeus/Järvi,Pilkkiminen/kärsivällisyys/Onkiminen,Suo/märkä/Metsä,Mämmi/näky/Rahka,Pesäpallo/räpylä/Baseball,Kaamos/pitkä/Yötön yö,Armeija/vihreä/Partio,Ruotsinlaiva/buffet/Lentokone,Kesäteatteri/penkki/Festivaali,Lumityöt/selkä/Haravointi,Heijastin/näkyvä/Pyöränvalo,Makkaranpaisto/tikku/Grillaus,Penkkarit/huuto/Ylioppilasjuhlat,Itsenäisyyspäivä/kaksi/Uusivuosi`,
+"Ammatit":`Palomies/kuuma/Poliisi,Kokki/kiire/Tarjoilija,Lentäjä/korkealla/Bussikuski,Opettaja/taulu/Rehtori,Lääkäri/takki/Sairaanhoitaja,Näyttelijä/rooli/Laulaja,Putkimies/vuoto/Sähköasentaja,Parturi/juttelu/Tatuoija,Astronautti/kypärä/Sukeltaja,Vartija/yö/Portsari,Maanviljelijä/aikainen/Puutarhuri,Tuomari/päätös/Asianajaja,Taikuri/salaisuus/Klovni,Hautausurakoitsija/hiljainen/Pappi,Ohjelmoija/näppäimistö/Graafikko,Valokuvaaja/hetki/Kuvataiteilija,Meteorologi/ennuste/Uutisankkuri,Siivooja/kärry/Talonmies,Kuningas/tuoli/Presidentti,Salapoliisi/jälki/Vakooja,Eläinlääkäri/karva/Eläintenhoitaja,Tubettaja/kamera/Striimaaja`,
+"Vapaa-aika":`Jalkapallo/verkko/Koripallo,Jääkiekko/kylmä/Salibandy,Shakki/hiljaisuus/Tammi,Karaoke/rohkeus/Kuoro,Keilaus/kengät/Biljardi,Kiipeily/ote/Parkour,Laskuvarjohyppy/vapaus/Benjihyppy,Golf/kärry/Frisbeegolf,Jooga/hengitys/Pilates,Piilosilla olo/laskeminen/Hippa,Pokeri/ilme/Bingo,Neulominen/silmukka/Ompelu,Lumilautailu/lauta/Skeittaus,Videopelit/taso/Lautapelit,Kalastus/kärsivällisyys/Metsästys,Pakohuone/kello/Palapeli,Nyrkkeily/hanska/Paini,Surffaus/tasapaino/Purjehdus,Vaellus/reppu/Suunnistus,Dronen lennätys/surina/Leijan lennätys,Tanssi/rytmi/Voimistelu,Festarit/ranneke/Konsertti`,
+"Arki ja ilmiöt":`Selfie/käsi/Videopuhelu,Ensitreffit/jännitys/Työhaastattelu,Krapula/katumus/Flunssa,Häät/kyyneleet/Syntymäpäivät,Muutto/laatikko/Remontti,Tekoäly/kone/Robotti,Horoskooppi/tähti/Ennustaja,Ruuhka/odotus/Jono,Sähkökatko/pimeä/Nettikatko,Myöhästyminen/juoksu/Nukkuminen pommiin,Tinder/pyyhkäisy/Instagram,TikTok/loputon/YouTube,Meemi/kopio/Vitsi,Salasana/unohdus/PIN-koodi,Kummitus/valkoinen/Zombi,Aikakone/kello/Teleportti,Ufo/valo/Satelliitti,Black Friday/tungos/Kirpputori,Wifi/näkymätön/Bluetooth,Lottovoitto/unelma/Perintö,Ajokortti/kuva/Passi,Hikka/yllätys/Aivastus`};
+W["Esineet"]=W["Esineet"].replace("Pölynsuojus","Lehtipuhallin");W["Vapaa-aika"]=W["Vapaa-aika"].replace("Piilosilla olo","Piiloleikki");
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`),rnd=n=>crypto.getRandomValues(new Uint32Array(1))[0]%n,pick=a=>a[rnd(a.length)];
+const KEY="impostori1",OWN="Omat sanat";
+const HINTS={vihje:["Vihjesanan","Impostori saa yhden sanaan löyhästi liittyvän vihjeen."],kat:["Kategorian","Impostori näkee vain aihepiirin, esimerkiksi Ruoka."],ei:["Ei mitään","Vaikein impostorille: ei minkäänlaista vihjettä."],eri:["Eri sanan","Impostori saa läheisen sanan eikä tiedä olevansa impostori. Kukaan ei näe rooliaan."]};
+let S={players:[1,2,3,4].map(id=>({id,name:"",score:0})),next:5,n:1,hint:"vihje",cats:Object.keys(W),time:180,own:"",used:[],view:"setup",g:null},tick,audio;
+
+/* naamat */
+const SK=["#f7c9a5","#c98a5e","#ffd9bd","#8a5638","#eab38a"],SH=["#1f7a8c","#ffd43b","#ffffff","#7b2d8b","#ff8fb8","#2f5fd0","#ff9d2e"],HR=["#2b0a1a","#8c3b1a","#f2b632","#5a2a16","#d8d3d6"];
+const HAIR=[c=>`<path d="M24 46Q20 12 51 12T77 46Q70 30 56 30 38 32 24 46Z" fill="${c}"/>`,c=>`<circle cx="50" cy="10" r="10" fill="${c}"/><path d="M23 48Q22 16 50 16T77 48Q66 28 50 28T23 48Z" fill="${c}"/>`,c=>`<path d="M23 44 26 20 36 26 42 8 52 22 64 8 66 24 78 20 77 44Q66 30 50 30T23 44Z" fill="${c}"/>`,c=>`<path d="M22 46Q18 14 50 14T78 46L78 38 22 38Z" fill="${c}"/><path d="M20 38H90Q88 45 76 45H20Z" fill="#fff"/>`,c=>[26,38,50,62,74].map((x,i)=>`<circle cx="${x}" cy="${[32,20,16,20,32][i]}" r="12" fill="${c}"/>`).join("")];
+const BACK=c=>`<path d="M20 46Q18 12 50 12T80 46V84H20Z" fill="${c}"/>`;
+function guts(id,mask){const k=id-1,s=SK[k%5],h=HR[(k*2+(k/5|0))%5],long=k%5==1||k%5==0&&k%2;
+return (long?BACK(h):"")+`<path d="M6 112Q8 82 38 80H62Q92 82 94 112Z" fill="${SH[k%7]}"/><path d="M62 80Q92 82 94 112H74Q76 92 62 80Z" fill="#2b0a1a" opacity=".16"/><path d="M41 66H59V82Q50 92 41 82Z" fill="${s}"/><path d="M41 72Q50 80 59 72V76Q50 84 41 77Z" fill="#2b0a1a" opacity=".2"/><ellipse cx="50" cy="48" rx="26" ry="28" fill="${s}"/><path d="M60 22Q80 32 75 56 70 74 52 76 68 62 60 22Z" fill="#2b0a1a" opacity=".1"/>`+HAIR[k%5](h)+(mask?
+`<path d="M20 44Q34 36 50 44 66 36 80 44 80 60 66 61 56 61 50 53 44 61 34 61 20 60 20 44Z" fill="#2b0a1a"/><ellipse cx="37" cy="51" rx="7" ry="5" fill="#fff"/><ellipse cx="63" cy="51" rx="7" ry="5" fill="#fff"/><circle cx="41" cy="51" r="3.2" fill="#2b0a1a"/><circle cx="67" cy="51" r="3.2" fill="#2b0a1a"/><path d="M42 68Q54 72 60 64" fill="none" stroke="#2b0a1a" stroke-width="3" stroke-linecap="round"/>`
+:`<circle cx="40" cy="50" r="3.4" fill="#2b0a1a"/><circle cx="60" cy="50" r="3.4" fill="#2b0a1a"/>`+[`<path d="M41 62Q50 71 59 62" fill="none" stroke="#2b0a1a" stroke-width="3" stroke-linecap="round"/>`,`<path d="M40 61H60Q58 72 50 72T40 61Z" fill="#2b0a1a"/>`,`<path d="M43 65H57" stroke="#2b0a1a" stroke-width="3" stroke-linecap="round"/>`,`<ellipse cx="50" cy="65" rx="4" ry="5" fill="#2b0a1a"/>`][k%4])}
+const face=(id,m)=>`<svg class="face" viewBox="0 0 100 112" aria-hidden="true">${guts(id,m)}</svg>`;
+$("heroart").innerHTML=`<circle cx="200" cy="186" r="160" fill="#ffbcd4"/>`+[[4,8,64,1.1],[9,274,64,1.1],[2,62,40,1.35],[5,206,40,1.35]].map(([i,x,y,z])=>`<g transform="translate(${x} ${y}) scale(${z})">${guts(i)}</g>`).join("")+`<g transform="translate(113 5) scale(1.72)">${guts(3,1)}</g>`;
+
+/* asetukset */
+const nm=p=>p.name.trim()||"Pelaaja "+(S.players.indexOf(p)+1),P=id=>S.players.find(p=>p.id==id);
+const ownList=()=>S.own.split("\n").map(l=>l.split("/").map(x=>x.trim())).filter(a=>a[0]);
+const list=c=>c==OWN?ownList():W[c].split(",").map(x=>x.split("/"));
+const cats=()=>S.cats.filter(c=>c!=OWN||ownList().length);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const chip=(k,v,t,on)=>`<button data-${k}="${esc(v)}" aria-pressed="${!!on}">${esc(t)}</button>`;
+function opts(){const mx=Math.max(1,(S.players.length-1)>>1);S.n=Math.min(S.n,mx);
+$("pcount").textContent=`Pelaajat (${S.players.length})`;
+$("num").innerHTML=Array.from({length:mx},(_,i)=>chip("n",i+1,i+1,S.n==i+1)).join("");
+$("hint").innerHTML=Object.entries(HINTS).map(([k,v])=>chip("hint",k,v[0],S.hint==k)).join("");$("hintnote").textContent=HINTS[S.hint][1];
+$("cats").innerHTML=[...Object.keys(W),...(ownList().length?[OWN]:[])].map(c=>chip("cat",c,c,S.cats.includes(c))).join("");
+const n=cats().reduce((a,c)=>a+list(c).length,0);$("catnote").textContent=n?`${n} sanaa mukana.`:"Valitse vähintään yksi aihe.";
+$("time").innerHTML=[[0,"Ei rajaa"],[60,"1 min"],[120,"2 min"],[180,"3 min"],[300,"5 min"]].map(([v,t])=>chip("time",v,t,S.time==v)).join("");
+$("start").disabled=!n;$("zero").hidden=!S.players.some(p=>p.score);save()}
+function plist(){$("pl").innerHTML=S.players.map((p,i)=>`<div>${face(p.id)}<input id="p${p.id}" data-p="${p.id}" maxlength="18" autocomplete="off" enterkeyhint="next" aria-label="Pelaajan ${i+1} nimi" placeholder="Pelaaja ${i+1}" value="${esc(p.name)}"><button data-rm="${p.id}" aria-label="Poista ${esc(nm(p))}" ${S.players.length<4?"hidden":""}>×</button></div>`).join("");$("add").hidden=S.players.length>=20;opts()}
+function add(){if(S.players.length>=20)return;const id=S.next++;S.players.push({id,name:"",score:0});plist();$("p"+id).focus()}
+$("add").onclick=add;
+$("pl").oninput=e=>{P(e.target.dataset.p).name=e.target.value;save()};
+$("pl").onkeydown=e=>{if(e.key!="Enter"||!e.target.dataset.p)return;const a=[...$("pl").querySelectorAll("input")],i=a.indexOf(e.target);a[i+1]?a[i+1].focus():add()};
+$("pl").onclick=e=>{const b=e.target.closest("[data-rm]");if(b){S.players=S.players.filter(p=>p.id!=b.dataset.rm);plist()}};
+$("own").oninput=e=>{const had=ownList().length;S.own=e.target.value;if(!had&&ownList().length&&!S.cats.includes(OWN))S.cats.push(OWN);opts()};
+$("setup").addEventListener("click",e=>{const b=e.target.closest(".chips button");if(!b)return;const d=b.dataset;
+if(d.n)S.n=+d.n;if(d.hint)S.hint=d.hint;if(d.time)S.time=+d.time;if(d.cat)S.cats=S.cats.includes(d.cat)?S.cats.filter(c=>c!=d.cat):[...S.cats,d.cat];
+const sel=Object.entries(d)[0];opts();document.querySelector(`[data-${sel[0]}="${CSS.escape(sel[1])}"]`)?.focus()});
+$("zero").onclick=()=>{S.players.forEach(p=>p.score=0);opts()};
+$("start").onclick=deal;
+
+/* peli */
+function deal(){const all=cats().flatMap(c=>list(c).map(w=>({c,w})));if(!all.length){S.view="setup";return show()}
+let pool=all.filter(x=>!S.used.includes(x.w[0]));if(!pool.length){const names=all.map(x=>x.w[0]);S.used=S.used.filter(u=>!names.includes(u));pool=all}
+const {c,w}=pick(pool);S.used.push(w[0]);
+let near=w[2];if(!near){const o=ownList().filter(x=>x[0].toLowerCase()!=w[0].toLowerCase());near=o.length?pick(o)[0]:pick(list("Esineet"))[0]}
+const ids=S.players.map(p=>p.id),bag=[...ids],imps=[];while(imps.length<S.n)imps.push(bag.splice(rnd(bag.length),1)[0]);
+S.g={word:w[0],cat:c,tip:w[1]||"",near,mode:S.hint,imps,i:0,seen:false,out:[],starter:pick(ids),end:0,sel:null,last:null,win:null};S.view="pass";show()}
+const alive=()=>S.players.filter(p=>!S.g.out.includes(p.id)),left=()=>S.g.imps.filter(i=>!S.g.out.includes(i));
+const lost=()=>left().length>=alive().length-left().length;
+function role(id){const g=S.g,im=g.imps.includes(id),big=(t)=>`<b style="--fs:${t.length>16?26:t.length>10?32:44}px">${esc(t)}</b>`;
+if(g.mode=="eri")return `<span>Sanasi on</span>${big(im?g.near:g.word)}<span>Älä sano sitä ääneen.</span>`;
+if(!im)return `<span>Salainen sana on</span>${big(g.word)}<span>Aihe: ${esc(g.cat)}</span>`;
+return `<span>Olet</span>${big("Impostori")}<span>${g.mode=="kat"?"Aihe: "+esc(g.cat):g.mode=="vihje"&&g.tip?"Vihje: "+esc(g.tip):"Et saa vihjettä. Bluffaa."}</span>`}
+const top_=t=>`<div class="top"><span>${t}</span><button data-a="quit">Lopeta</button></div>`;
+const mmss=s=>`${s/60|0}:${String(s%60).padStart(2,"0")}`;
+const names=a=>a.map(i=>esc(nm(P(i)))).join(" ja ");
+const V={
+pass(){const g=S.g,p=S.players[g.i],last=g.i==S.players.length-1;
+return top_(`${g.i+1} / ${S.players.length}`)+`<h2>${esc(nm(p))}</h2><button class="card" id="card" aria-label="Pidä pohjassa nähdäksesi korttisi"><div class="in" id="in" aria-live="polite"></div><div class="cover">${face(p.id)}<span>Pidä pohjassa</span></div></button><button class="go" data-a="next" ${g.seen?"":"disabled"}>${last?"Kaikki nähneet, aloita":"Anna seuraavalle: "+esc(nm(S.players[g.i+1]))}</button>`},
+talk(){const g=S.g;return top_("Vihjeet ja keskustelu")+`<div class="mid">${face(g.starter)}<h2>${esc(nm(P(g.starter)))} aloittaa</h2><p>Jokainen sanoo vuorollaan yhden vihjeen. Sitten väitellään.</p>${g.end?`<div class="clock" id="clock" role="timer"></div>`:""}</div><button class="go" data-a="vote">Äänestämään</button>`},
+vote(){const g=S.g;return top_("Äänestys")+`<h2>Kuka on impostori?</h2><p>Laskekaa kolmeen ja osoittakaa yhtä aikaa. Valitse eniten ääniä saanut.</p><div class="mid"><div class="who">${alive().map(p=>`<button data-sel="${p.id}" aria-pressed="${g.sel==p.id}">${face(p.id)}${esc(nm(p))}</button>`).join("")}</div></div><div class="btns"><button class="go" data-a="reveal" ${g.sel?"":"disabled"}>${g.sel?"Paljasta "+esc(nm(P(g.sel))):"Valitse epäilty"}</button><button class="alt" data-a="again">Tasapeli, uusi vihjekierros</button></div>`},
+verdict(){const g=S.g,im=g.imps.includes(g.last),n=left().length;
+return top_("Paljastus")+`<div class="mid">${face(g.last,im)}<h2>${esc(nm(P(g.last)))} ${im?"oli impostori":"ei ollut impostori"}</h2><p>${im&&!n?"Viimeinen mahdollisuus: impostori arvaa salaisen sanan ääneen.":n==1?"Yksi impostori on yhä joukossa.":n+" impostoria on yhä joukossa."}</p></div><div class="btns">${im&&!n?`<button class="go" data-a="word">Arvattu, näytä sana</button>`:lost()?`<button class="go" data-a="impwin">Impostorit voittavat</button>`:`<button class="go" data-a="again">Uusi vihjekierros</button><button class="alt" data-a="impwin">Luovuta ja paljasta impostorit</button>`}</div>`},
+word(){const g=S.g;return top_("Impostorin arvaus")+`<div class="mid"><p>Salainen sana oli</p><h2>${esc(g.word)}</h2><p>Osuiko arvaus?</p></div><div class="btns"><button class="go" data-a="crewwin">Meni väärin</button><button class="go" data-a="impwin">Arvasi oikein</button></div>`},
+end(){const g=S.g,im=g.win=="imp",many=g.imps.length>1;
+return `<div class="mid"><h2>${im?(many?"Impostorit voittavat":"Impostori voittaa"):"Impostori jäi kiinni"}</h2><div class="faces">${g.imps.map(i=>face(i,1)).join("")}</div><p>${many?"Impostorit":"Impostori"}: ${names(g.imps)}</p><div class="word">Salainen sana<b>${esc(g.word)}</b>${g.mode=="eri"?`Impostorin sana: ${esc(g.near)}`:""}</div><ul class="sc">${[...S.players].sort((a,b)=>b.score-a.score).map(p=>`<li><span>${esc(nm(p))}</span><span>${p.score} p</span></li>`).join("")}</ul></div><div class="btns"><button class="go" data-a="deal">Uusi kierros</button><button class="alt" data-a="home">Muuta pelaajia tai asetuksia</button></div>`}};
+function finish(w){const g=S.g;if(!g.win){g.win=w;S.players.forEach(p=>{const im=g.imps.includes(p.id);if(im&&w=="imp")p.score+=2;if(!im&&w=="crew")p.score++})}S.view="end"}
+function talk(){const g=S.g;g.sel=null;g.end=S.time?Date.now()+S.time*1000:0;if(!alive().some(p=>p.id==g.starter)||g.out.length)g.starter=pick(alive()).id;S.view="talk"}
+const A={quit(b){if(b.dataset.sure){S.view="setup";S.g=null}else{b.dataset.sure=1;b.textContent="Varmasti? Lopeta";setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent="Lopeta"}},3000);return true}},
+next(){const g=S.g;if(++g.i>=S.players.length)talk();g.seen=false},vote(){S.view="vote"},again:talk,
+reveal(){const g=S.g;g.last=g.sel;g.out.push(g.sel);g.sel=null;S.view="verdict"},word(){S.view="word"},crewwin(){finish("crew")},impwin(){finish("imp")},home(){S.view="setup";S.g=null}};
+function show(){clearInterval(tick);const v=S.view,set=v=="setup"||!S.g;$("setup").hidden=!set;$("play").hidden=set;
+document.body.dataset.v=set?"":v=="end"?S.g.win:v;scrollTo(0,0);
+if(set){plist();$("own").value=S.own;return}
+$("stage").innerHTML=V[v]();save();
+if(v=="pass")card();if($("clock")){let done=S.g.end<Date.now();const f=()=>{const c=$("clock");if(!c)return;const s=Math.max(0,Math.ceil((S.g.end-Date.now())/1000));c.textContent=mmss(s);if(!s&&!done){done=true;beep()}};f();tick=setInterval(f,250)}}
+function beep(){try{navigator.vibrate?.([300,120,300]);[0,.25,.5].forEach(t=>{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=660;g.gain.value=.2;o.connect(g).connect(audio.destination);o.start(audio.currentTime+t);o.stop(audio.currentTime+t+.15)})}catch{}}
+function card(){const c=$("card"),p=S.players[S.g.i];let clr;
+const on=()=>{clearTimeout(clr);$("in").innerHTML=role(p.id);c.classList.add("on")},off=()=>{if(!c.classList.contains("on"))return;c.classList.remove("on");clr=setTimeout(()=>{if(c.isConnected)$("in").textContent=""},240);S.g.seen=true;document.querySelector("[data-a=next]").disabled=false;save()};
+c.onpointerdown=e=>{if(e.button)return;try{c.setPointerCapture(e.pointerId)}catch{}on()};c.onpointerup=c.onpointercancel=c.onlostpointercapture=c.onblur=off;
+c.onkeydown=e=>{if((e.key==" "||e.key=="Enter")&&!e.repeat){e.preventDefault();on()}};c.onkeyup=off;c.oncontextmenu=e=>e.preventDefault()}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)$("card")?.onpointerup()});
+$("stage").onclick=e=>{const b=e.target.closest("[data-a],[data-sel]");if(!b||b.disabled)return;
+try{audio??=new(window.AudioContext||webkitAudioContext)();audio.resume()}catch{}
+if(b.dataset.sel){S.g.sel=+b.dataset.sel;const y=scrollY;show();scrollTo(0,y);return}
+if(b.dataset.a=="deal")return deal();if(!A[b.dataset.a](b))show()};
+
+function start(d){let o=d&&d.players?d:null;if(!o)try{o=JSON.parse(localStorage.getItem(KEY))}catch{}
+if(o?.players?.length>2)S={...S,...o};S.cats=S.cats.filter(c=>W[c]||c==OWN);show()}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>S);hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script></body></html>
