@@ -104,7 +104,10 @@ function draw(now) {
   const hide = new Set(anims.filter(a => a.tile && now < a.t0 + a.d).map(a => a.tile));
   cx.fillStyle = ART.INK.shore; for (const c of cells) { if (hide.has(c)) continue; const [a, b] = toS(c.x, c.y); rr(a - z * .07, b - z * .07, z * 1.14, z * 1.14, z * .12); cx.fill(); }
   cx.fillStyle = ART.INK.deep; for (const c of cells) { if (hide.has(c)) continue; const [a, b] = toS(c.x, c.y); rr(a - z * .015, b + z * .03, z * 1.03, z * 1.03, z * .04); cx.fill(); }
-  for (const c of cells) if (!hide.has(c)) tileAt(c.t, c.r, c.x, c.y, 1, 1, c);
+  const bump = c => { const a = anims.find(q => q.bump === c); if (!a || now < a.t0) return 1; const k = Math.min(1, (now - a.t0) / a.d); return 1 + a.a * Math.sin(k * 6.3) * (1 - k); };
+  for (const c of cells) if (!hide.has(c)) tileAt(c.t, c.r, c.x, c.y, 1, bump(c), c);
+  if (showOwn) for (const c of cells) if (!hide.has(c)) c.sf.forEach((s, j) => { // alueiden omistajat
+    const f = find(s); if (f.done || !f.ps.length || f.k === X.W) return; const w = X.winners(f); paintMask(c, j, w.length > 1 ? '#fff3b0' : FOLKS[w[0]].c, .55); });
   // Tarkasteltava alue
   if (V.look) paintFeature(S, V.look, '#ffffff', .5);
   for (const a of anims) if (a.f && now > a.t0 && now < a.t0 + a.d) { const k = (now - a.t0) / a.d; paintFeature(S, a.f, '#fff3b0', .75 * Math.sin(k * Math.PI)); }
@@ -145,7 +148,7 @@ function draw(now) {
   for (let i = anims.length - 1; i >= 0; i--) {
     const a = anims[i], k = (now - a.t0) / a.d; if (k >= 1 && !(a.pop)) { anims.splice(i, 1); continue; } if (a.pop && now > a.t0 + 260) { anims.splice(i, 1); continue; } if (k < 0) continue;
     if (a.tile) { const e = 1 - (1 - k) ** 2; tileAt(a.tile.t, a.tile.r, a.tile.x, a.tile.y - (1 - e) * .5, Math.min(1, k * 2.4), 1.35 - .35 * e, a.tile); }
-    if (a.text) { const [px, py] = toS(a.x, a.y - k * .55); cx.globalAlpha = k > .7 ? (1 - k) / .3 : 1; cx.font = `800 ${Math.max(26, z * .42)}px Skranji,"Alegreya Sans",sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineWidth = 7; cx.lineJoin = 'round'; cx.strokeStyle = '#0d2f37'; cx.strokeText(a.text, px, py); cx.fillStyle = a.col; cx.fillText(a.text, px, py); cx.globalAlpha = 1; }
+    if (a.text) { const [px, py] = toS(a.x, a.y - k * .55); cx.globalAlpha = k > .7 ? (1 - k) / .3 : 1; cx.font = `800 ${a.small ? Math.max(20, z * .26) : Math.max(26, z * .42)}px Skranji,"Alegreya Sans",sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineWidth = 7; cx.lineJoin = 'round'; cx.strokeStyle = '#0d2f37'; cx.strokeText(a.text, px, py); cx.fillStyle = a.col; cx.fillText(a.text, px, py); cx.globalAlpha = 1; }
   }
   if (again) dirty = true;
 }
@@ -185,7 +188,7 @@ function placeTurn(sel) { // kääntönappi valitun laatan viereen
 let rsT = 0; addEventListener('resize', () => { const m = mode; resize(); if (m !== mode && V && !$('hud').hidden) { ease(true); hud(); if (!$('dock').hidden) dock(); fit(phase === 'mine' ? legal : null); } clearTimeout(rsT); rsT = setTimeout(() => { if ($('home').hidden) return; const v = $('home').dataset.v; if (v === 'kampanja') campMap(); else if (v !== 'puzzlet') hero(); }, 120); });
 
 /* ---------- Pelin tila ---------- */
-let game = null, phase = 'home', run = 0, handR = 0, legal = [], brain = null, hintLv = 0, reviews = [], lesson = null, showFits = false;
+let game = null, phase = 'home', run = 0, handR = 0, legal = [], brain = null, hintLv = 0, reviews = [], lesson = null, showFits = false, showOwn = false;
 const S = () => game.S;
 const slot = g => g.camp ? 'cgame' : 'game';
 function saveGame() { if (game && !lesson && !net && !game.pz) mem.set(slot(game), game.over ? null : game.camp ? { ...game.save(), camp: game.camp } : { ...game.save(), lv: opt.lv, coach: opt.coach, reviews }); }
@@ -207,7 +210,7 @@ function hud() {
   $('seats').classList.toggle('many', s.np > 3); document.body.style.setProperty('--hh', $('hud').offsetHeight + 'px');
   $('seats').querySelectorAll('small').forEach((e, p) => e.innerHTML = `<svg width="11" height="13" viewBox="0 0 11 13" aria-hidden="true"><path fill="currentColor" d="M5.500 0a2.700 2.700 0 0 1 1.600 4.900c.4 3 2.900 3.300 2.900 6.600 0 2-9 2-9 0 0-3.300 2.500-3.600 2.900-6.600A2.700 2.700 0 0 1 5.500 0z"/></svg>${s.left[p]}${s.hermit && s.herm[p] ? '+A' : ''}`);
 }
-$('seats').onclick = e => { const b = e.target.closest('.seat'); if (!b) return; const p = +b.dataset.p, n = net ? NAMES[p] + (net.room.players[p].bot || net.room.players[p].left || net.room.players[p].sub ? ' (tietokone)' : net.room.players[p].on ? '' : ' (poissa)') : p ? game.pz ? 'Vastustaja' : `${NAMES[p]} (${game.camp ? KAMPANJA.foe(game.camp).job.toLowerCase() : LEVELS[game.lv[p - 1]].toLowerCase()})` : 'Sinä'; pill(`${n}: ${S().score[p]} p, ${S().left[p]} kulkijaa kädessä`); };
+$('seats').onclick = e => { const b = e.target.closest('.seat'); if (!b) return; const p = +b.dataset.p, n = net ? NAMES[p] + (net.room.players[p].bot || net.room.players[p].left || net.room.players[p].sub ? ' (tietokone)' : net.room.players[p].on ? '' : ' (poissa)') : p ? game.pz ? 'Vastustaja' : `${NAMES[p]} (${game.camp ? KAMPANJA.foe(game.camp).job.toLowerCase() : LEVELS[game.lv[p - 1]].toLowerCase()})` : 'Sinä'; pill(`${n}: ${S().score[p]} p, ${S().left[p]} kulkijaa kädessä${game.over ? '' : `. Jos peli loppuisi nyt: ${PZ.finalOf(S())[p]} p`}`, '', 3600); };
 let pillT = 0;
 function pill(t, cls = '', ms = 2300) { const e = $('pill'); e.textContent = t; e.className = cls; e.hidden = false; clearTimeout(pillT); pillT = setTimeout(() => e.hidden = true, ms); }
 
@@ -313,10 +316,11 @@ function dock() {
   }
   if (!$('tools').hidden) {
     let tb = (game.coach && my ? `<button id="tHint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21.5h4M8 14.5a6 6 0 1 1 8 0c-.7.7-1 1.500-1 3.500H9c0-2-.3-2.800-1-3.500z"/></svg>Vihje${hintLv ? ` ${Math.min(3, hintLv + 1)}/3` : ''}</button>` : '') +
-      `<button id="tFit" class="${showFits ? 'on' : ''}" aria-pressed="${showFits}">Sopivuus</button><button id="tBag">Pussi ${game.tilesLeft()}</button>`; if (game.pz) { tb = pzTools(my); pzBar(); }
+      `<button id="tFit" class="${showFits ? 'on' : ''}" aria-pressed="${showFits}">Sopivuus</button><button id="tOwn" class="${showOwn ? 'on' : ''}" aria-pressed="${showOwn}">Alueet</button><button id="tBag">Pussi ${game.tilesLeft()}</button>`; if (game.pz) { tb = pzTools(my); pzBar(); }
     if (net && !my) { const q = net.room.players[S().turn], mine = net.room.players[me]; if (S().turn === me && mine.sub) tb = '<button id="tBack">Pelaan itse</button>' + tb; else if (q && !q.bot && !q.left && !q.sub && !net.room.cfg.time && (!q.on || net.slow)) tb = '<button id="tSub">Tietokone tuuraa</button>' + tb; put($('tools'), tb); if ($('tSub')) $('tSub').onclick = () => act('sijainen'); if ($('tBack')) $('tBack').onclick = () => act('palaa'); }
     put($('tools'), tb); if ($('tHint')) $('tHint').onclick = hint;
     if (game.pz) { if ($('zHint')) $('zHint').onclick = pzHint; if ($('zSol')) $('zSol').onclick = pzSolve; if ($('zRul')) $('zRul').onclick = rules; } else $('tFit').onclick = () => { showFits = !showFits; fits(); dock(); if (showFits) pill('Luku kertoo, moniko pussin laatta sopii aukkoon', '', 3200); };
+    if ($('tOwn')) $('tOwn').onclick = () => { showOwn = !showOwn; dirty = true; dock(); if (showOwn) pill('Väri kertoo, kuka saa alueen pisteet. Vaalea on jaettu.', '', 3400); };
     if ($('tBag')) $('tBag').onclick = bagSheet;
   }
   fits();
@@ -336,6 +340,8 @@ async function play(mv, id) {
   if (far) { anims.push({ tile: r.cell, t0: now, d: 260 }); show(mv.x, mv.y); }
   if (r.cell.pc) anims.push({ pop: r.cell, t0: now + (far ? 260 : 0), d: 220 });
   if (r.lava) { const l = r.lava; if (l.saved) pill(p === me ? 'Pelastit savuavan ruudun!' : `${NAMES[p]} pelasti savuavan ruudun`, p === me ? 'ga' : ''); else if (l.hard) pill('Laava sulki ruudun'); else if (l.smoke && !mem.get('lavaSeen', 0)) { mem.set('lavaSeen', 1); pill('Ruutu savuaa! Se sulkeutuu neljän siirron päästä, ellei siihen aseteta laattaa.', '', 5200); } }
+  { const t1 = now + (far ? 230 : 0), nb = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([a, b]) => S().grid[X.keyOf(mv.x + a, mv.y + b)]).filter(Boolean); if (!calm) { anims.push({ bump: r.cell, a: .1, t0: t1, d: 300 }); nb.forEach(c => anims.push({ bump: c, a: .035, t0: t1 + 40, d: 260 })); }
+    if (nb.length === 4 && !far && !game.pz) { const q = stats(); q.full++; mem.set('st', q); anims.push({ text: 'Napakymppi!', small: 1, x: mv.x + .5, y: mv.y, col: '#ffd23f', t0: t1, d: 1300 }); } }
   dirty = true; snd('tile'); if (r.cell.pc) setTimeout(() => snd('folk'), 280);
   await wait((far ? 420 : 160) * q); if (id !== run) return;
   let n = 0;
@@ -429,9 +435,9 @@ async function hint() {
 
 /* ---------- Loppu ---------- */
 async function finish() {
-  phase = 'over'; V.slots = null; V.sel = null; V.pulse = false; V.fits = null; $('dock').hidden = true; if (!net) mem.set(slot(game), null); if (game.camp) campDone(); fit(); const id = run;
+  phase = 'over'; V.slots = null; V.sel = null; V.pulse = false; V.fits = null; $('dock').hidden = true; if (!net) mem.set(slot(game), null); record(); if (game.camp) campDone(); fit(); const id = run;
   for (const e of game.final || []) { if (!e.win.length || !e.pts) continue; const c = V.S.grid[e.f.ps[0].key], t0 = performance.now(); anims.push({ f: e.f, t0, d: 700 }); e.win.forEach((w, i) => anims.push({ text: '+' + e.pts, x: c.x + .5 + i * .7, y: c.y + .4, col: w === 3 ? '#cfcbe6' : FOLKS[w].hi, t0, d: 1100 })); await wait(opt.fast ? 120 : 260); if (id !== run) return; }
-  await wait(700); if (id !== run) return; game.shown = true; hud(); snd('end'); endSheet();
+  await wait(700); if (id !== run) return; game.shown = true; hud(); snd('end'); endSheet(); if (S().score[me] === Math.max(...S().score)) confetti(); achCheck();
 }
 function peek() { closeSheet(); $('dock').hidden = false; dock(); $('coach').hidden = false; $('coach').innerHTML = '<button class="go" style="width:100%" id="back">Takaisin tuloksiin</button>'; $('back').onclick = () => { $('dock').hidden = true; $('coach').hidden = true; endSheet(); }; }
 function endSheet() {
@@ -747,7 +753,7 @@ function pzResult(good, sc, th, ans) {
   if (c.used) { if (good) c.got++; else c.miss++; } if (!good) pz.miss++; const dead = c.used && (c.mode === 'putki' ? !good : c.miss >= 3 || Date.now() > c.end), b = (a, t, k) => `<button class="${k}" data-a="${a}">${t}</button>`;
   el.hidden = false; el.innerHTML = `<h3>${good ? 'Oikein!' : game.over && sc[0] === sc[1] ? 'Tasapeli ei riitä' : 'Ei aivan'}<span class="${good ? 'ga' : 'gd'}">${sc[0]}–${sc[1]}</span></h3><p>${good ? `${why ? `Siirtosi ${why}. ` : ''}${ans && z.L === 2 ? 'Vastustajan paras vastauskaan ei auttanut. ' : ''}Teemana oli <b>${PZ.THEMES[z.th].toLowerCase()}</b>.` : game.over ? `${ans ? 'Vastustaja vastasi parhaalla siirrollaan. ' : ''}Loppulaskennassa voitto jäi saamatta.` : 'Vastustajan vastauksen jälkeen et voi enää varmistaa voittoa.'}</p>${txt ? `<p class="why">${txt}</p>` : ''}
   <div class="row">${dead ? b('sol', 'Ratkaisu', 'alt') + b('end', 'Tulos', 'go') : c.used ? b('next', 'Seuraava', 'go') : good ? b('home', 'Puzzlet', 'alt') + b(c.mode === 'paiva' ? 'more' : 'next', c.mode === 'paiva' ? 'Lisää puzzleja' : 'Seuraava', 'go') : b('sol', 'Ratkaisu', 'alt') + b('again', 'Yritä uudelleen', 'go')}</div>`;
-  if (dead && good) el.querySelector('[data-a=sol]').remove(); pzAct(el, c); fit();
+  if (dead && good) el.querySelector('[data-a=sol]').remove(); pzAct(el, c); fit(); if (good) { if (c.mode === 'paiva' && txt) confetti(); achCheck(2600); }
 }
 function pzAct(el, c) { el.onclick = e => { const a = e.target.dataset.a; if (!a) return; el.onclick = null; ({ again: pzLoad, sol: pzSolve, home, more: () => pzNext({ mode: 'luokitus' }), next: () => pzNext(c), end: () => pzRunEnd(c) })[a](); }; }
 function pzSolve() { // näytä ratkaisu laudalla
@@ -760,6 +766,29 @@ function pzRunEnd(c) {
   sheet(`<h2>${rec ? 'Uusi ennätys!' : c.mode === 'putki' ? 'Putki katkesi' : Date.now() > c.end ? 'Aika loppui' : 'Kolme virhettä'}</h2><p><span class="big">${c.got}</span> oikein.${rec ? '' : ` Ennätyksesi on ${d[k]}.`}</p><div class="stack2"><button class="go" id="rA">Uusi yritys</button><button class="alt" id="rH">Puzzlet</button></div>`, false); snd(rec ? 'end' : 'turn'); $('rA').onclick = () => { closeSheet(); pzRun(c.mode); }; $('rH').onclick = home;
 }
 setInterval(() => { const e = $('zClk'); if (!e || !pz || !game || !game.pz || pz.ctx.mode !== 'pika' || !$('home').hidden || pz.ctx.ended) return; const ms = pz.ctx.end - Date.now(); e.textContent = left(ms); if (ms <= 0 && phase === 'mine') pzRunEnd(pz.ctx); }, 250);
+
+/* ---------- Tilastot ja saavutukset ---------- */
+const stats = () => ({ g: 0, w: 0, hi: 0, city: 0, road: 0, field: 0, full: 0, doused: 0, ...mem.get('st', {}) });
+function record() { // päättynyt peli tilastoihin, sama nettipeli vain kerran
+  if (net) { const k = net.code + ':' + net.gid, seen = mem.get('ended', []); if (seen.includes(k)) return; mem.set('ended', [k, ...seen].slice(0, 40)); }
+  const s = stats(), v = S().score, big = k => Math.max(0, ...game.done.filter(d => d.k === k && d.win.includes(me)).map(d => d.n)); s.g++; if (v[me] === Math.max(...v)) s.w++;
+  s.hi = Math.max(s.hi, v[me]); s.city = Math.max(s.city, big(C)); s.road = Math.max(s.road, big(R)); s.field = Math.max(s.field, game.stats[me].field); s.doused += game.doused[me] || 0; mem.set('st', s);
+}
+const ACH = () => {
+  const s = stats(), b = camp(), p = pzMem(), n = Object.keys(p.solved).length, boss = i => b[LANDS[i].foes[4].id] & 1;
+  return [['Ensimmäinen laatta', 'Pelaa peli loppuun', s.g, 1], ['Voittaja', 'Voita 10 peliä', s.w, 10], ['Linnanherra', 'Valmista 8 laatan linnake', s.city, 8], ['Tietyömaa', 'Valmista 8 laatan tie', s.road, 8], ['Peltojen valtias', 'Saa pelloista 21 pistettä yhdessä pelissä', s.field, 21], ['Satanen', 'Saa 100 pistettä yhdessä pelissä', s.hi, 100], ['Napakymppi', 'Täytä 25 aukkoa, jonka joka sivulla on laatta', s.full, 25],
+    ['Järven sankari', 'Voita Ahti', boss(0), 1], ['Aavikon sankari', 'Voita Dyyni', boss(1), 1], ['Vuoren sankari', 'Voita Hiisi', boss(2), 1], ['Palovartija', 'Pelasta 10 savuavaa ruutua', s.doused, 10], ['Tähtitaivas', 'Kerää kaikki 45 tähteä', LANDS.reduce((a, l) => a + starsIn(l), 0), 45],
+    ['Pähkäilijä', 'Ratkaise 25 puzzlea', n, 25], ['Mestariratkoja', 'Ratkaise 150 puzzlea', n, 150], ['Viikon putki', 'Ratkaise päivän puzzle 7 päivänä peräkkäin', p.day.max, 7], ['Kuukauden putki', 'Ratkaise päivän puzzle 30 päivänä peräkkäin', p.day.max, 30], ['Terävä silmä', 'Nosta puzzleluokitus 1200:aan', p.r, 1200], ['Pysäyttämätön', 'Ratkaise 10 puzzlea yhdessä putkessa', p.best, 10]].map(([a, t, v, g]) => ({ a, t, v: Math.min(v, g), g, on: v >= g }));
+};
+function achCheck(ms = 1500) { const have = mem.get('ach', []), now = ACH().filter(q => q.on).map(q => q.a), fresh = now.filter(a => !have.includes(a)); if (!fresh.length) return; mem.set('ach', [...new Set([...have, ...now])]); setTimeout(() => { pill(`Saavutus: ${fresh.join(', ')}`, 'gc', 4200); snd('score'); }, ms); }
+function achSheet() {
+  const s = stats(), l = ACH().sort((a, b) => b.on - a.on || b.v / b.g - a.v / a.g), box = (n, t) => `<div><b>${n}</b><small>${t}</small></div>`;
+  sheet(`<h2>Tilastot</h2><div class="nums">${box(s.g, 'peliä')}${box(s.g ? Math.round(s.w / s.g * 100) + ' %' : '–', 'voitettu')}${box(s.hi || '–', 'paras tulos')}${box(s.city || '–', 'suurin linna')}${box(s.road || '–', 'pisin tie')}${box(pzMem().day.max || '–', 'pisin putki')}</div><h3>Saavutukset ${l.filter(q => q.on).length}/${l.length}</h3><div class="ach">${l.map(q => `<div class="${q.on ? 'on' : ''}">${KARTTA.star(q.on)}<span><b>${q.a}</b><small>${q.t}</small>${q.on || q.g === 1 ? '' : `<i><u style="width:${q.v / q.g * 100}%"></u></i>`}</span>${q.on || q.g === 1 ? '' : `<em>${q.v}/${q.g}</em>`}</div>`).join('')}</div><div class="stack2"><button class="go" id="aX">Sulje</button></div>`); $('aX').onclick = closeSheet;
+}
+$('statB').onclick = achSheet;
+function confetti() { // voiton kunniaksi
+  if (calm) return; const e = document.createElement('div'); e.className = 'conf'; const col = ['#ff8a24', '#ffd23f', '#a9d35f', '#7dbcf5', '#ff7f9c']; e.innerHTML = Array.from({ length: 46 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${col[i % 5]};animation-delay:${Math.random() * .7}s;animation-duration:${1.8 + Math.random() * 1.4}s;--r:${Math.random() * 900 - 450}deg;--x:${Math.random() * 120 - 60}px"></i>`).join(''); document.body.append(e); setTimeout(() => e.remove(), 4200);
+}
 
 /* ---------- Siirron peruminen, paluuele ja etenemisen siirto ---------- */
 const canUndo = () => !net && !lesson && !!game && !game.camp && !game.pz && !game.over && phase === 'mine' && game.log.length >= S().np;
