@@ -12,6 +12,7 @@ Aarnin pelit. Palvelin hakee tämän repon muutaman minuutin välein.
 - `palvelin/paiva.js` – laskee joka päivälle uuden päivän pulman (`/api/ruskamaa/paiva`)
 - `palvelin/push.js` – vuoroilmoitukset (Web Push)
 - `palvelin/tarkista.sh` – turvatarkistus, joka vain lukee
+- `palvelin/kovenna.sh` – sulkee SSH:n ja lisää suojaotsakkeet
 - `palvelin/asenna.sh` – palvelimen kertaluonteinen asennus
 
 Kun `server.js` tai `ruskamaa/engine.js` muuttuu, palvelin käynnistyy itse uudelleen, ja kesken olevat pelit jatkuvat.
