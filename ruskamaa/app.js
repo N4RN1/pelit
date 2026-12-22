@@ -20,7 +20,8 @@ function snd(kind) {
     if (kind === 'tile') tone(170, .1, 0, .22); else if (kind === 'turn') tone(420, .04, 0, .06);
     else if (kind === 'folk') tone(620, .06, 0, .1); else if (kind === 'score') { tone(392, .22, 0, .1); tone(587, .3, .1, .1); }
     else if (kind === 'oma') { tone(523, .16, 0, .16); tone(784, .3, .14, .18); }
-    else if (kind === 'kello') tone(880, .05, 0, .09, 'square');
+    else if (kind === 'kello') tone(880, .07, 0, .13, 'square');
+    else if (kind === 'halytys') { tone(988, .12, 0, .2, 'square'); tone(988, .12, .17, .2, 'square'); tone(1319, .22, .34, .2, 'square'); }
     else if (kind === 'end') [392, 494, 587, 784].forEach((f, i) => tone(f, .4, i * .13, .1));
   } catch {}
 }
@@ -304,9 +305,12 @@ function thinkAhead() { const id = run, g = copy(0), b = brain = { g, res: null 
 const left = ms => { const q = Math.max(0, Math.ceil(ms / 1000)); return q >= 86400 ? `${Math.floor(q / 86400)} vrk ${Math.floor(q % 86400 / 3600)} t` : q >= 3600 ? `${Math.floor(q / 3600)} t ${Math.floor(q % 3600 / 60)} min` : `${Math.floor(q / 60)}:${String(q % 60).padStart(2, '0')}`; };
 let tick = -1;
 function clock() {
-  const e = $('clock'), on = net && game && !game.over && net.dl && !$('play').hidden; e.hidden = !on; if (!on) return;
+  const e = $('clock'), on = net && game && !game.over && net.dl && !$('play').hidden; e.hidden = !on; if (!on) { $('count').hidden = true; tick = -1; return; }
   const ms = net.dl - Date.now(), q = Math.ceil(ms / 1000), low = ms < Math.min(15000, net.room.cfg.time * 300); e.textContent = left(ms); e.className = low ? 'low' : '';
-  if (low && q !== tick && q > 0 && q <= 10 && phase === 'mine') snd('kello'); tick = q;
+  // Viimeiset viisi sekuntia: iso punainen laskuri ja äänimerkki
+  const c = $('count'), last = phase === 'mine' && q > 0 && q <= 5; c.hidden = !last;
+  if (last && q !== tick) { snd(tick > 5 || tick < 0 ? 'halytys' : 'kello'); navigator.vibrate?.(tick > 5 ? [120, 60, 120] : 60); c.textContent = q; if (!calm) c.animate([{ transform: 'scale(1.35)', opacity: .5 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)' }); }
+  tick = q;
 }
 setInterval(clock, 250);
 const TIMES = [[30, '30 sekuntia'], [60, '1 minuutti'], [120, '2 minuuttia'], [180, '3 minuuttia'], [300, '5 minuuttia'], [600, '10 minuuttia'], [3600, '1 tunti'], [10800, '3 tuntia'], [43200, '12 tuntia'], [86400, '1 vuorokausi'], [172800, '2 vuorokautta'], [259200, '3 vuorokautta'], [604800, '7 vuorokautta']];

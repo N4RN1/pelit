@@ -89,9 +89,11 @@ p{margin:0}
 .cmp i u{position:absolute;top:0;bottom:0;border-radius:5px}
 .cmp b{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
 .cmp .hd{color:var(--dim);font-size:13px}
+#count{position:fixed;z-index:4;inset:0;display:grid;place-items:center;pointer-events:none;font:800 min(62vw,46vh)/1 "Alegreya Sans",sans-serif;font-variant-numeric:lining-nums tabular-nums;color:#ff2a1f;-webkit-text-stroke:.045em #fff6e2;paint-order:stroke fill;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}
 #pill{position:fixed;z-index:5;left:50%;transform:translateX(-50%);top:calc(64px + var(--st));background:var(--deep);border-radius:18px;padding:7px 16px;font-weight:700;line-height:1.25;text-align:center;pointer-events:none;width:max-content;max-width:92vw;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 </style>
 <div id="pill" role="status" hidden></div>
+<div id="count" role="alert" hidden></div>
 <div id="dock" hidden>
   <div id="coach" class="slab" hidden></div>
   <div id="tools"></div>
@@ -192,10 +194,10 @@ p{margin:0}
 </style>
 <div id="veil" hidden><div id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div></div>
 
-<script src="engine.js?v=6"></script>
-<script src="art.js?v=6"></script>
-<script src="coach.js?v=6"></script>
-<script src="lessons.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="engine.js?v=7"></script>
+<script src="art.js?v=7"></script>
+<script src="coach.js?v=7"></script>
+<script src="lessons.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
