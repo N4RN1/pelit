@@ -164,22 +164,24 @@ function moveGoalie(dt, look) {
 function poseGoalie(t) {
   const { down: q, L, R: Rr, five: f } = G, sway = Math.sin(t * 3) * .008;
   goalie.position.set(G.x, 0, G.z); goalie.rotation.y = G.yaw;
-  const hip = lerp(.68, .4, q) + sway, tilt = clamp(G.vx * -.05, -.14, .14) + (L - Rr) * .1;
-  hips.position.set(0, hip, 0); torso.position.set(-tilt * .4, hip + .3, .05); torso.rotation.set(.2, 0, tilt);
-  head.position.set(-tilt * .8, hip + .7, .11); head.rotation.set(.1, 0, tilt * .5);
+  // Linkkuveitsi: lantio takana ja alhaalla, ylävartalo taittuu eteen, jalat leveällä
+  const lean = lerp(.74, .3, q), hz = lerp(-.2, -.04, q), up1 = d => hip + d * Math.cos(lean), fw = d => hz + d * Math.sin(lean);
+  const hip = lerp(.64, .4, q) + sway, tilt = clamp(G.vx * -.05, -.14, .14) + (L - Rr) * .1;
+  hips.position.set(0, hip, hz); hips.rotation.x = lean * .5; torso.position.set(-tilt * .4, up1(.3), fw(.3)); torso.rotation.set(lean, 0, tilt);
+  head.position.set(-tilt * .8, up1(.66) + .06, fw(.66) + .05); head.rotation.set(.1, 0, tilt * .5);
   for (const [o, s, e, th] of [[padL, -1, L, thL], [padR, 1, Rr, thR]]) {
-    const k = e * (1 - f * .6), roll = lerp(.12 + Math.abs(G.vx) * .02, lerp(lerp(1.08, 1.5, k), 1.4, f * (1 - k)), q);
-    o.position.set(s * lerp(.235, lerp(lerp(.47, .6, k), .4, f), q), lerp(.42, lerp(lerp(.255, .16, k), .18, f), q), lerp(.08, .16, q));
-    o.rotation.set(lerp(-.1, 0, q), 0, s * roll);
-    shL.set(s * .15, hip - .03, 0); shR.set(s * lerp(.2, lerp(.22, .12, f), q), lerp(.62, .34, q), .06); stretch(th, shL, shR);
+    const k = e * (1 - f * .6), roll = lerp(.34 + Math.abs(G.vx) * .02, lerp(lerp(1.08, 1.5, k), 1.4, f * (1 - k)), q);
+    o.position.set(s * lerp(.36, lerp(lerp(.47, .6, k), .4, f), q), lerp(.41, lerp(lerp(.255, .16, k), .18, f), q), lerp(.08, .16, q));
+    o.rotation.set(lerp(.22, 0, q), 0, s * roll);
+    shL.set(s * .15, hip - .03, hz); shR.set(s * lerp(.25, lerp(.22, .12, f), q), lerp(.66, .34, q), lerp(.08, .06, q)); stretch(th, shL, shR);
   }
-  shL.set(-.3, hip + .47, .05); shR.set(.3, hip + .47, .05);
-  const hand = (v, s, e) => v.set(s * lerp(lerp(.5, .5, q), lerp(.82, .8, q), e), lerp(lerp(.8, .6, q), lerp(1.06, .5, q), e) + sway, lerp(.3, .22, e));
+  shL.set(-.29, up1(.46), fw(.46)); shR.set(.29, up1(.46), fw(.46));
+  const hand = (v, s, e) => v.set(s * lerp(lerp(.56, .5, q), lerp(.84, .8, q), e), lerp(lerp(.74, .6, q), lerp(1.05, .5, q), e) + sway, lerp(lerp(.4, .32, q), .28, e));
   hand(handL, -1, L); hand(handR, 1, Rr);
   shL.x -= tilt * .4; shR.x -= tilt * .4; stretch(armL, shL, handL); stretch(armR, shR, handR); sleeve(slL, shL, handL, -1); sleeve(slR, shR, handR, 1);
   blocker.position.copy(handL); blocker.position.z += .09; blocker.rotation.set(0, -.1, lerp(.05, .22, L) * (1 - q));
   glove.position.copy(handR); glove.position.z += .09; glove.rotation.set(-.05, -.1, lerp(-.1, -.35, Rr));
-  bl.set(lerp(lerp(-.02, -.2, q), -.5, L * .8), lerp(.05, lerp(.05, .3, 1 - q), L * .8), lerp(.5, .42, q));
+  bl.set(lerp(lerp(-.02, -.2, q), -.5, L * .8), lerp(.05, lerp(.05, .3, 1 - q), L * .8), lerp(.62, .46, q));
   blade.position.copy(bl); blade.rotation.set(-.1, 0, L * .3 * (1 - q)); bl.x -= .16; bl.y += .03; shL.copy(handL); shL.y -= .05; stretch(paddle, shL, bl);
   goalie.updateMatrixWorld(true); for (const c of colliders) c.inv.copy(c.matrixWorld).invert();
 }
