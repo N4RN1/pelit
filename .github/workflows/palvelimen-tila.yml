@@ -1,0 +1,42 @@
+# Hakee palvelimen julkiset tilatiedot ja kirjaa ne ajon huomautuksiksi (annotations).
+# Clauden aamutarkistus lukee ne GitHubista. Vain lukemista: ei salaisuuksia eikä oikeuksia repoon.
+name: Palvelimen tila
+
+on:
+  schedule:
+    # UTC. Useita ajoja, koska GitHub voi myöhästyttää tai jättää ajoja väliin.
+    - cron: '11,41 3-6 * * *'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/palvelimen-tila.yml']
+
+permissions: {}
+
+jobs:
+  tila:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Hae tilatiedot
+        run: |
+          OSOITE=https://62-83-194-227.sslip.io
+          hae() { # polku -> tiedosto r, muuttuja koodi (000 = ei yhteyttä)
+            koodi=$(curl -sS --max-time 20 -o r -w '%{http_code}' "$OSOITE$1" 2>virhe) || true
+          }
+          kirjaa() { # otsikko, teksti: yhdelle riville, erikoismerkit suojattuina
+            t=$(printf '%s' "$2" | tr '\r\n' '  ' | head -c 1500 | sed 's/%/%25/g')
+            echo "::notice title=$1::$t"
+          }
+          for p in /tila.json /api/tila /impostori/ /ruskamaa/; do
+            : > r; : > virhe
+            hae "$p"
+            if [ "$koodi" != 200 ] || { [ "$p" = /api/tila ] && ! grep -Eq '"puzzle": *true' r; }; then
+              sleep 100; : > r; : > virhe
+              hae "$p"
+            fi
+            case "$p" in
+              */) sisalto=$(grep -oiE '<title>[^<]*' r | head -n 1 || true) ;;
+              *) sisalto=$(cat r) ;;
+            esac
+            kirjaa "$p" "HTTP $koodi | haettu $(date -u +%FT%TZ) | $(cat virhe) | $sisalto"
+          done
