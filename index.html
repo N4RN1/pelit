@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Aarnin pelit</title>
-<meta name="description" content="Pelaa Ruskamaata ja Impostoria kavereiden kanssa.">
+<meta name="description" content="Ruskamaa, Impostori ja Molari: pelaa kavereiden kanssa tai yksin.">
 <meta name="theme-color" content="#aebfe8">
 <link rel="preload" as="image" href="etusivu/ruskamaa.webp"><link rel="preload" as="image" href="etusivu/impostori.webp">
 <style>
@@ -21,7 +21,7 @@ a{color:inherit;text-decoration:none;display:block;outline:0;-webkit-tap-highlig
 .box{display:block;position:relative;width:var(--w);height:var(--h);perspective:1300px;z-index:1}
 .box::after{content:"";position:absolute;left:4%;right:-9%;bottom:-6px;height:22px;background:#3a2408;opacity:.42;filter:blur(9px);border-radius:50%;z-index:-1}
 .case{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateY(var(--turn));transition:transform .45s cubic-bezier(.2,.8,.3,1)}
-.a{--turn:17deg}.b{--turn:17deg}
+.a,.b,.m{--turn:17deg}
 .case>*{position:absolute;display:block}
 .back{inset:0;transform:translateZ(calc(var(--d)*-1));background:linear-gradient(100deg,var(--caseLo),var(--case));border-radius:3px 7px 7px 3px}
 .spine{left:0;top:0;bottom:0;width:var(--d);transform-origin:0 50%;transform:rotateY(90deg);background:linear-gradient(90deg,var(--caseLo),var(--case) 55%,var(--caseHi))}
@@ -40,6 +40,7 @@ a:focus-visible .case{transform:rotateY(5deg) translateY(-5px)}
 a:focus-visible .tag{outline:4px solid var(--ink);outline-offset:3px}
 .open{z-index:3;position:relative}
 .open .case{transform:rotateY(0) scale(1.03)}.open .lid{transform:translateZ(.5px) rotateY(-138deg)}.open .disc{transform:rotate(300deg)}
+.two{margin-top:64px}
 /* Hylly ja hintalapun tapaiset kyltit sen reunassa */
 .shelf{position:relative;margin-top:-10px;height:18px;background:linear-gradient(#f3dab2,var(--birch))}
 .edge{background:repeating-linear-gradient(1.2deg,#0000 0 9px,#a8773a1f 9px 10px,#0000 10px 17px),linear-gradient(var(--birch),var(--birch2));box-shadow:0 22px 34px -10px #24336a80;padding:12px 0 14px}
@@ -61,22 +62,29 @@ a:focus-visible .tag{outline:4px solid var(--ink);outline-offset:3px}
     <a class="g" href="ruskamaa/" data-g="r" tabindex="-1"><div class="tag"><strong>Ruskamaa</strong><span>Rakenna maata laatta kerrallaan. <span style="display:inline;margin:0;font-size:inherit;white-space:nowrap">2–5 pelaajaa</span> netissä tai yksin.</span></div></a>
     <a class="g" href="impostori/" data-g="i" tabindex="-1"><div class="tag"><strong>Impostori</strong><span>Yksi teistä ei tiedä sanaa. Porukalle, yksi puhelin riittää.</span></div></a>
   </div></div>
+  <div class="row two">
+    <a class="g m" href="molari/" data-g="m" aria-label="Pelaa Molaria" style="--art:url(etusivu/molari.webp)"><span class="box"><span class="case"><span class="back"></span><span class="spine"></span><span class="tray"><span class="disc"></span></span><span class="lid"><span class="front"><b><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="6.500" r="4.500"/><path d="M9.700 10h4.600c.2 5 4.700 5.500 4.700 9.500 0 3-14 3-14 0 0-4 4.500-4.500 4.700-9.500z"/></svg>Aarnin pelit</b><img src="etusivu/molari.webp" width="750" height="900" alt=""></span><span class="inside"></span></span></span></span></a>
+  </div>
+  <div class="shelf"></div>
+  <div class="edge"><div class="row">
+    <a class="g" href="molari/" data-g="m" tabindex="-1"><div class="tag"><strong>Molari</strong><span>Seiso maalissa ja pysäytä laukaukset. Yksin, 3D.</span></div></a>
+  </div></div>
 </main>
 <script>
 // Kieli: sama valinta kuin Ruskamaassa, muuten selaimen kieli, viimeisenä englanti
 (() => {
   const T = {
-    en: ["Aarni's games", 'Build a land one tile at a time. ', '2–5 players', ' online, or play solo.', "One of you doesn't know the word. A party game in Finnish; one phone is enough.", 'Play Ruskamaa', 'Play Impostori'],
-    es: ['Los juegos de Aarni', 'Construye un país loseta a loseta. ', '2–5 jugadores', ' en línea o en solitario.', 'Uno de vosotros no conoce la palabra. Juego de grupo en finés; basta un móvil.', 'Jugar a Ruskamaa', 'Jugar a Impostori'],
-    fr: ["Les jeux d'Aarni", 'Construis un pays tuile après tuile. ', '2–5 joueurs', ' en ligne ou en solo.', "L'un de vous ne connaît pas le mot. Jeu de groupe en finnois ; un seul téléphone suffit.", 'Jouer à Ruskamaa', 'Jouer à Impostori'],
-    zh: ['Aarni 的游戏', '一块一块地拼出你的土地。', '2–5 人', '联机，也可单人游玩。', '你们当中有一个人不知道那个词。芬兰语聚会游戏，一部手机就够。', '玩 Ruskamaa', '玩 Impostori'],
-    hi: ['Aarni के गेम', 'एक-एक टाइल से अपना देश बनाइए। ', '2–5 खिलाड़ी', ' ऑनलाइन, या अकेले खेलिए।', 'आप में से एक को शब्द नहीं पता। फ़िनिश भाषा का पार्टी गेम; एक फ़ोन काफ़ी है।', 'Ruskamaa खेलें', 'Impostori खेलें'],
+    en: ["Aarni's games", 'Build a land one tile at a time. ', '2–5 players', ' online, or play solo.', "One of you doesn't know the word. A party game in Finnish; one phone is enough.", 'Play Ruskamaa', 'Play Impostori', 'Stand in goal and stop the shots. Solo, 3D, in Finnish.', 'Play Molari'],
+    es: ['Los juegos de Aarni', 'Construye un país loseta a loseta. ', '2–5 jugadores', ' en línea o en solitario.', 'Uno de vosotros no conoce la palabra. Juego de grupo en finés; basta un móvil.', 'Jugar a Ruskamaa', 'Jugar a Impostori', 'Ponte en la portería y para los tiros. En solitario, 3D, en finés.', 'Jugar a Molari'],
+    fr: ["Les jeux d'Aarni", 'Construis un pays tuile après tuile. ', '2–5 joueurs', ' en ligne ou en solo.', "L'un de vous ne connaît pas le mot. Jeu de groupe en finnois ; un seul téléphone suffit.", 'Jouer à Ruskamaa', 'Jouer à Impostori', 'Garde le but et arrête les tirs. En solo, 3D, en finnois.', 'Jouer à Molari'],
+    zh: ['Aarni 的游戏', '一块一块地拼出你的土地。', '2–5 人', '联机，也可单人游玩。', '你们当中有一个人不知道那个词。芬兰语聚会游戏，一部手机就够。', '玩 Ruskamaa', '玩 Impostori', '守住球门，挡下射门。单人 3D 游戏，芬兰语。', '玩 Molari'],
+    hi: ['Aarni के गेम', 'एक-एक टाइल से अपना देश बनाइए। ', '2–5 खिलाड़ी', ' ऑनलाइन, या अकेले खेलिए।', 'आप में से एक को शब्द नहीं पता। फ़िनिश भाषा का पार्टी गेम; एक फ़ोन काफ़ी है।', 'Ruskamaa खेलें', 'Impostori खेलें', 'गोल में खड़े होकर शॉट रोकिए। अकेले, 3D, फ़िनिश भाषा में।', 'Molari खेलें'],
   };
   let l; try { l = JSON.parse(localStorage.getItem('ruskamaa.lang')); } catch {}
   if (l !== 'fi' && !T[l]) l = (navigator.languages || [navigator.language || '']).map(q => q.toLowerCase().split('-')[0]).find(q => q === 'fi' || T[q]) || 'en';
   document.documentElement.lang = l; const t = T[l]; if (!t) return;
-  document.title = document.querySelector('h1').textContent = t[0]; const [a, b] = document.querySelectorAll('.tag>span'), n = a.childNodes; n[0].nodeValue = t[1]; n[1].textContent = t[2]; n[2].nodeValue = t[3]; b.textContent = t[4];
-  document.querySelector('.g.a').setAttribute('aria-label', t[5]); document.querySelector('.g.b').setAttribute('aria-label', t[6]);
+  document.title = document.querySelector('h1').textContent = t[0]; const [a, b, c] = document.querySelectorAll('.tag>span'), n = a.childNodes; n[0].nodeValue = t[1]; n[1].textContent = t[2]; n[2].nodeValue = t[3]; b.textContent = t[4]; c.textContent = t[7];
+  document.querySelector('.g.a').setAttribute('aria-label', t[5]); document.querySelector('.g.b').setAttribute('aria-label', t[6]); document.querySelector('.g.m').setAttribute('aria-label', t[8]);
 })();
 // Napautus avaa kotelon ja näyttää levyn, sitten peli käynnistyy
 const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;

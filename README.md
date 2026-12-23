@@ -8,6 +8,7 @@ Aarnin pelit. Palvelin hakee tämän repon muutaman minuutin välein.
   - `aanet/` – äänet, jotka `tyokalut/aanet.py` laskee
   - `puzzle.js` – pulmien tarkka ratkaisija ja generaattori; `puzzlet.json` – 450 valmista pulmaa
 - `impostori/` – seurapeli
+- `molari/` – jääkiekon torjuntapeli (3D, yksin). `peli.js` on koko peli, `three.min.js` on Three.js 0.188:sta koottu kirjasto. Nosta `?v=N` tiedostossa `molari/index.html`, kun `peli.js` muuttuu
 - `palvelin/server.js` – nettipelien palvelin (Node, ei riippuvuuksia), osoitteissa `/api/*`
 - `palvelin/paiva.js` – laskee joka päivälle uuden päivän pulman (`/api/ruskamaa/paiva`)
 - `palvelin/push.js` – vuoroilmoitukset (Web Push)
