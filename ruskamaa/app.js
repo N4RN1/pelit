@@ -57,7 +57,7 @@ function water() {
 }
 /* Asettelu näytön koon mukaan: pysty = ohjaimet alhaalla, leveä = paneeli oikealla.
    Laitteen nimeä ei arvata, vaan ratkaisevat tila ja osoitintapa (sormi, kynä, hiiri). */
-let mode = 'pysty', landId = null;
+let mode = 'pysty', landId = null, glowT = 0;
 function layout() {
   mode = W >= 900 && H >= 700 ? 'iso' : W > H && W >= 560 ? 'matala' : 'pysty';
   document.body.classList.toggle('side', mode !== 'pysty'); document.body.classList.toggle('tall', mode === 'iso');
@@ -129,16 +129,17 @@ function draw(now) {
   for (const a of anims) if (a.f && now > a.t0 && now < a.t0 + a.d) { const k = (now - a.t0) / a.d; paintFeature(S, a.f, '#fff3b0', .75 * Math.sin(k * Math.PI)); }
   // Viimeisimmät siirrot
   for (const l of V.last || []) { const c = l.cell; if (hide.has(c)) continue; const [a, b] = toS(c.x, c.y); cx.lineWidth = Math.max(2, z * .035); cx.strokeStyle = l.p === 3 ? '#4a4660' : FOLKS[l.p].hi; rr(a + 1, b + 1, z - 2, z - 2, z * .05); cx.stroke(); }
-  if (S.lava) { // jähmettyneet ruudut ja savuava ruutu
-    for (const k of S.lava) { const [a, b] = toS(X.kx(k), X.ky(k)), q = z / 100; if (a > W || b > H || a < -z || b < -z) continue; cx.save(); cx.translate(a, b); cx.scale(q, q); cx.fillStyle = '#170d11'; cx.beginPath(); cx.roundRect(3, 3, 94, 94, 14); cx.fill(); cx.fillStyle = '#3d2b32'; for (const p of [[[8, 10], [48, 7], [40, 40], [12, 46]], [[55, 8], [92, 12], [88, 44], [47, 41]], [[10, 53], [40, 47], [52, 90], [14, 92]], [[48, 48], [90, 51], [91, 88], [59, 91]]]) { cx.beginPath(); p.forEach((v, i) => cx[i ? 'lineTo' : 'moveTo'](...v)); cx.closePath(); cx.fill(); } cx.strokeStyle = '#ff6a1a'; cx.lineWidth = 2.5; cx.beginPath(); cx.moveTo(51, 6); cx.lineTo(43, 44); cx.lineTo(56, 92); cx.moveTo(8, 50); cx.lineTo(43, 44); cx.lineTo(93, 47); cx.stroke(); cx.restore(); }
-    if (S.smoke) { const k = S.smoke.key, [a, b] = toS(X.kx(k) + .5, X.ky(k) + .5), t = calm ? 0 : now / 700; if (!calm) again = true; cx.fillStyle = `rgba(255,106,26,${.3 + .1 * Math.sin(t * 3)})`; rr(a - z * .43, b - z * .43, z * .86, z * .86, z * .1); cx.fill(); cx.lineWidth = 3; cx.strokeStyle = '#ffb03a'; cx.stroke();
-      for (let i = 0; i < 4; i++) { const u = (t * .35 + i / 4) % 1; cx.beginPath(); cx.arc(a + Math.sin(i * 2 + u * 4) * z * .14, b + z * (.18 - u * .7), z * (.09 + u * .13), 0, 7); cx.fillStyle = `rgba(226,214,220,${.42 * (1 - u)})`; cx.fill(); }
-      cx.beginPath(); cx.arc(a, b, z * .2, 0, 7); cx.fillStyle = '#2a1218'; cx.fill(); cx.fillStyle = '#ffd04a'; cx.font = `800 ${Math.max(13, z * .27)}px "Alegreya Sans",sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(S.smoke.at - game.log.length, a, b + z * .015); }
+  if (S.lava) { // Tulivuori: sulkeutuneet ruudut, purkaus ja savuava ruutu (laava.js)
+    const out = (a, b) => a > W + z * .2 || b > H + z * .2 || a < -z * 1.2 || b < -z * 1.2; let live = false;
+    for (const k of S.lava) { const [a, b] = toS(X.kx(k), X.ky(k)); if (out(a, b)) continue; live = true; const e = anims.find(q => q.lava === k); if (e && now < e.t0) LAAVA.smoking(cx, a, b, z, k, 1, now, calm); else LAAVA.crust(cx, a, b, z, k, now, calm, e ? now - e.t0 : null); }
+    if (S.smoke) { const k = S.smoke.key, [a, b] = toS(X.kx(k), X.ky(k)), e = anims.find(q => q.smoke === k), g = e && !calm ? Math.max(0, Math.min(1, (now - e.t0) / e.d)) : 1, n = S.smoke.at - game.log.length; if (!out(a, b)) { live = true; cx.globalAlpha = g; if (g > 0) LAAVA.smoking(cx, a, b, z, k, n, now, calm); cx.globalAlpha = 1;
+      if (g === 1) { cx.beginPath(); cx.arc(a + z / 2, b + z / 2, z * .2, 0, 7); cx.fillStyle = 'rgba(28,10,14,.88)'; cx.fill(); cx.lineWidth = Math.max(1.5, z * .025); cx.strokeStyle = n < 2 ? '#ff5a1a' : '#ffb03a'; cx.stroke(); cx.fillStyle = '#ffe08a'; cx.font = `800 ${Math.max(13, z * .27)}px "Alegreya Sans",sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(n, a + z / 2, b + z * .515); } } }
+    if (live && !calm && !glowT) glowT = setTimeout(() => { glowT = 0; dirty = true; }, 45); // hehku sykkii noin 20 kertaa sekunnissa
   }
   // Paikat
   if (V.slots) for (const s of V.slots) {
-    if (V.sel && V.sel.x === s.x && V.sel.y === s.y) continue; const [a, b] = toS(s.x, s.y), hot = s.hot, g = z * .07;
-    cx.fillStyle = s.mark ? 'rgba(255,138,36,.55)' : hot ? 'rgba(253,246,228,.34)' : 'rgba(253,246,228,.13)'; rr(a + g, b + g, z - 2 * g, z - 2 * g, z * .1); cx.fill();
+    if (V.sel && V.sel.x === s.x && V.sel.y === s.y) continue; const [a, b] = toS(s.x, s.y), hot = s.hot, g = z * .07, fire = S.smoke && X.kx(S.smoke.key) === s.x && X.ky(S.smoke.key) === s.y; if (fire && !hot && !s.mark) continue; // savuava ruutu näkyy sellaisenaan
+    cx.fillStyle = s.mark ? 'rgba(255,138,36,.55)' : hot ? 'rgba(253,246,228,.34)' : 'rgba(253,246,228,.13)'; rr(a + g, b + g, z - 2 * g, z - 2 * g, z * .1); if (!fire || s.mark) cx.fill();
     cx.lineWidth = s.mark ? 3 : 1.8; cx.strokeStyle = s.mark ? '#ff8a24' : hot ? '#fdf6e4' : 'rgba(253,246,228,.42)'; cx.setLineDash(hot || s.mark ? [] : [5, 5]); cx.stroke(); cx.setLineDash([]);
   }
   if (V.fits) { cx.textAlign = 'center'; cx.textBaseline = 'middle'; for (const s of V.fits) { if (V.sel && V.sel.x === s.x && V.sel.y === s.y) continue; const [a, b] = toS(s.x + .5, s.y + .5); if (a < 0 || a > W || b < 0 || b > H) continue; cx.fillStyle = s.n === 0 ? '#ff8f7a' : s.q < .12 ? '#ffc46b' : '#bfe77c'; cx.beginPath(); cx.arc(a, b, z * .24, 0, 7); cx.fill(); cx.fillStyle = '#12313a'; cx.font = `800 ${Math.max(11, z * .27)}px "Alegreya Sans",sans-serif`; cx.fillText(tr(String(s.n)), a, b + z * .02); } }
@@ -162,7 +163,7 @@ function draw(now) {
   placeTurn(sel);
   // Animaatiot
   for (let i = anims.length - 1; i >= 0; i--) {
-    const a = anims[i], k = (now - a.t0) / a.d; if (k >= 1 && !(a.pop)) { anims.splice(i, 1); continue; } if (a.pop && now > a.t0 + 260) { anims.splice(i, 1); continue; } if (k < 0) continue;
+    const a = anims[i], k = (now - a.t0) / a.d; if (k >= 1 && !(a.pop)) { anims.splice(i, 1); continue; } if (a.lava != null) { if (k >= 0) { const [u, v] = toS(X.kx(a.lava), X.ky(a.lava)); LAAVA.burst(cx, u, v, z, a.lava, now - a.t0); } continue; } if (a.pop && now > a.t0 + 260) { anims.splice(i, 1); continue; } if (k < 0) continue;
     if (a.tile) { const e = 1 - (1 - k) ** 2; tileAt(a.tile.t, a.tile.r, a.tile.x, a.tile.y - (1 - e) * .5, Math.min(1, k * 2.4), 1.35 - .35 * e, a.tile); }
     if (a.text) { const [px, py] = toS(a.x, a.y - k * .55); cx.globalAlpha = k > .7 ? (1 - k) / .3 : 1; cx.font = `800 ${a.small ? Math.max(20, z * .26) : Math.max(26, z * .42)}px Skranji,"Alegreya Sans",sans-serif`; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineWidth = 7; cx.lineJoin = 'round'; cx.strokeStyle = '#0d2f37'; cx.strokeText(tr(String(a.text)), px, py); cx.fillStyle = a.col; cx.fillText(tr(String(a.text)), px, py); cx.globalAlpha = 1; }
   }
@@ -355,7 +356,7 @@ async function play(mv, id) {
   V.last = [...(V.last || []).filter(l => l.p !== p), { cell: r.cell, p }];
   if (far) { anims.push({ tile: r.cell, t0: now, d: 260 }); show(mv.x, mv.y); }
   if (r.cell.pc) anims.push({ pop: r.cell, t0: now + (far ? 260 : 0), d: 220 });
-  if (r.lava) { const l = r.lava; if (l.saved) pill(p === me ? 'Pelastit savuavan ruudun!' : `${NAMES[p]} pelasti savuavan ruudun`, p === me ? 'ga' : ''); else if (l.hard) pill('Laava sulki ruudun'); else if (l.smoke && !mem.get('lavaSeen', 0)) { mem.set('lavaSeen', 1); pill('Ruutu savuaa! Se sulkeutuu neljän siirron päästä, ellei siihen aseteta laattaa.', '', 5200); } }
+  if (r.lava) { const l = r.lava; if (l.smoke) { LAAVA.prep(l.smoke); if (!calm) anims.push({ smoke: l.smoke, t0: now + 500, d: 700 }); } if (l.saved) pill(p === me ? 'Pelastit savuavan ruudun!' : `${NAMES[p]} pelasti savuavan ruudun`, p === me ? 'ga' : ''); else if (l.hard) { pill('Laava sulki ruudun'); if (!calm) { anims.push({ lava: l.hard, t0: now + 340, d: 1700 }); setTimeout(() => { if (id === run) { $('board').animate([[0, 0], [-4, 3], [5, -3], [-3, -2], [3, 2], [-1, 1], [0, 0]].map(([a, b]) => ({ transform: `translate(${a}px,${b}px)` })), { duration: 420 }); navigator.vibrate?.([30, 40, 90]); } }, 340); } } else if (l.smoke && !mem.get('lavaSeen', 0)) { mem.set('lavaSeen', 1); pill('Ruutu savuaa! Se sulkeutuu neljän siirron päästä, ellei siihen aseteta laattaa.', '', 5200); } }
   { const t1 = now + (far ? 230 : 0), nb = [[0, -1], [1, 0], [0, 1], [-1, 0]].map(([a, b]) => S().grid[X.keyOf(mv.x + a, mv.y + b)]).filter(Boolean); if (!calm) { anims.push({ bump: r.cell, a: .1, t0: t1, d: 300 }); nb.forEach(c => anims.push({ bump: c, a: .035, t0: t1 + 40, d: 260 })); }
     if (nb.length === 4 && !far && !game.pz) { const q = stats(); q.full++; mem.set('st', q); anims.push({ text: 'Napakymppi!', small: 1, x: mv.x + .5, y: mv.y, col: '#ffd23f', t0: t1, d: 1300 }); } }
   dirty = true; { const px = toS(mv.x + .5, mv.y + .5)[0] / W; snd('laatta', px, 1, far && !calm ? .2 : 0); if (r.cell.pc) snd('nappula', px, 1, far && !calm ? .5 : .28); if (r.lava) { if (r.lava.saved) snd('pelastus', .5, 1, .35); else if (r.lava.hard) snd('laava', .5, 1, .3); else if (r.lava.smoke) snd('savu', .5, 1, .4); } }
