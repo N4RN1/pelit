@@ -34,9 +34,10 @@ h1,h2{margin:0;font-weight:900;letter-spacing:-.03em;line-height:1}
 #prompt small{font-size:15px;color:var(--mute);line-height:1.15}
 #prompt strong{font-weight:900;font-size:25px;line-height:1.05;letter-spacing:-.02em;overflow-wrap:anywhere}
 #prompt strong.long{font-size:20px}
+#help{flex:none;min-height:44px;padding:0 14px;border-radius:12px;background:var(--sun);font-weight:800;font-size:16px}
 #count{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;padding-right:6px;text-align:right}
 #prog{position:absolute;left:0;bottom:0;height:4px;width:0;background:var(--ok);transition:width .3s}
-#say{position:fixed;z-index:7;left:50%;top:calc(80px + var(--st));transform:translate(-50%,-8px);opacity:0;pointer-events:none;background:var(--ink);color:#fff;font-weight:700;border-radius:12px;padding:9px 16px;max-width:calc(100vw - 32px);text-align:center;transition:opacity .15s,transform .15s}
+#say{position:fixed;z-index:7;left:50%;top:calc(80px + var(--st));transform:translate(-50%,-8px);opacity:0;pointer-events:none;background:var(--ink);color:#fff;font-weight:700;border-radius:12px;padding:9px 16px;width:max-content;max-width:calc(100vw - 32px);text-align:center;transition:opacity .15s,transform .15s}
 #say.on{opacity:1;transform:translate(-50%,0)}#say.bad{background:var(--bad)}#say.ok{background:var(--ok)}
 #zoom{position:fixed;z-index:3;right:10px;top:calc(82px + var(--st));display:grid;gap:6px}
 #zoom .ic{opacity:.94}

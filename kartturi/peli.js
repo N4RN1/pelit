@@ -210,8 +210,16 @@ const sndIcon = () => { $('wave').style.opacity = conf.snd ? 1 : 0; $('snd').set
 function pick(list, n, skill) { // heikoimmat ensin, satunnaisuutta mukana
   if (!n || list.length <= n) return shuffle(list); return shuffle(list.map(k => [level(skill, k.id) + Math.random() * 1.6, k]).sort((a, b) => a[0] - b[0]).slice(0, n).map(q => q[1]));
 }
+/* Väärä arvaus ei paljasta mitään. Kahden virheen jälkeen vastauksen saa näkyviin vain pyytämällä. */
+function help(k) { if (G) G.help = k; $('help').hidden = !k; }
+$('help').onclick = () => {
+  const k = G?.help; if (!k || G.lock) return; help(null); snd('nap');
+  if (G.left) { flash(k, '#f6a800', 600, 4); return say(`${k.name} kuuluu vilkkuvaan kohtaan`, '', 2400); }
+  if (G.boards) return document.querySelector(`.nm[data-id="${k.id}"]`)?.classList.add('hint');
+  document.querySelector(`.opt[data-id="${k.id}"]`)?.classList.add('yes'); if ($('typed')) say(k.name, '', 1500); answered(false);
+};
 function begin(g) {
-  G = Object.assign({ hidePool: true, t0: Date.now(), res: {}, tries: 0, total: g.items.length, n: 0 }, g); fx = []; tapFn = null;
+  G = Object.assign({ hidePool: true, t0: Date.now(), res: {}, tries: 0, total: g.items.length, n: 0 }, g); fx = []; tapFn = null; help(null);
   if (!history.state?.peli) history.pushState({ peli: 1 }, ''); $('prog').style.width = 0; count(); snd('nap');
 }
 const count = () => { $('count').textContent = `${Math.min(G.n + 1, G.total)}/${G.total}`; $('prog').style.width = G.n / G.total * 100 + '%'; };
@@ -284,12 +292,12 @@ function targetHit(k, x, y) { // onko piste kohteessa; rajan tuntuma ja pikkukun
 function drop(k, x, y) {
   if (!G || !G.left.includes(k)) return;
   if (targetHit(k, x, y)) {
-    mark(k, G.skill, !G.err[k.id], G.left.length === 1 && G.total > 1 && G.set !== 'c' && (!!G.reg || G.set === 'm')); G.shown.add(k.id); G.left = G.left.filter(q => q !== k); G.n++; if (G.sel === k) G.sel = null; count(); snd('ok'); navigator.vibrate?.(12); flash(k, '#ffffff', 420); dirty = true;
+    if (G.help === k) help(null); mark(k, G.skill, !G.err[k.id], G.left.length === 1 && G.total > 1 && G.set !== 'c' && (!!G.reg || G.set === 'm')); G.shown.add(k.id); G.left = G.left.filter(q => q !== k); G.n++; if (G.sel === k) G.sel = null; count(); snd('ok'); navigator.vibrate?.(12); flash(k, '#ffffff', 420); dirty = true;
     if (G.mode === 'vkartta') say(k.name, 'ok'); fillTray(); if (!G.left.length) { const g = G; setTimeout(() => G === g && finish(), 900); } return;
   }
   const [a, b] = wxy(x, y), o = hit(G.set === 'm' ? MAAK : G.reg ? REG(G.reg).own : KUNNAT, a, b); if (!o) return say('Ei osunut kartalle');
   G.err[k.id] = (G.err[k.id] || 0) + 1; snd('no'); navigator.vibrate?.([30, 40, 30]); flash(o, '#c02637', 600);
-  if (G.err[k.id] >= 3) { say('Paikka vilkkuu kartalla', 'bad', 2200); flash(k, '#f6a800', 600, 4); } else say(`Siinä on ${o.name}`, 'bad');
+  say(G.mode === 'pala' ? `${k.name} ei ole tässä` : 'Vaakuna ei kuulu tähän', 'bad'); if (G.err[k.id] >= 2) help(k);
 }
 
 /* Kysymykset: etsi, nimeä, vaakuna */
@@ -318,29 +326,29 @@ function typing(D) { // kenttä säilyy kysymysten välillä, jotta näppäimist
   const f = el('form', 'row', `<input type="text" id="typed" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Alueen nimi" aria-label="Alueen nimi"><button class="btn go">Vastaa</button>`); i = f.firstChild;
   const l = el('button', 'link', 'Näytä vaihtoehdot'); l.onclick = () => { conf.type = false; saveConf(); $('dock').innerHTML = ''; ask(); }; D.append(f, l); f.lastChild.onpointerdown = e => e.preventDefault();
   f.onsubmit = e => {
-    e.preventDefault(); if (G.lock) return; const v = norm(i.value), k = G.q.it, same = o => norm(o.name) === v || norm(o.sv) === v || norm(o.name).replace(/ (kunta|tl)$/, '') === v; if (!v) { G.tries = 9; }
-    else if (same(k)) { snd('ok'); say(k.name, 'ok', 900); flash(k, '#ffffff', 420); return answered(!G.tries); } else { const o = poolFor(k).find(same); G.tries++; snd('no'); if (o) flash(o, '#c02637', 900); if (G.tries < 2) { i.select(); return say(o ? `Ei ole ${o.name}` : 'Ei ihan, yritä vielä', 'bad'); } }
-    say(k.name, 'bad', 1500); V.label = o => o === k; answered(false);
+    e.preventDefault(); if (G.lock) return; const v = norm(i.value), k = G.q.it, same = o => norm(o.name) === v || norm(o.sv) === v || norm(o.name).replace(/ (kunta|tl)$/, '') === v; if (!v) return say('Kirjoita ensin nimi');
+    if (same(k)) { snd('ok'); say(k.name, 'ok', 900); flash(k, '#ffffff', 420); return answered(!G.tries); }
+    const o = poolFor(k).find(same); G.tries++; snd('no'); i.select(); say(o ? `Ei ole ${o.name}` : 'Ei ihan, yritä vielä', 'bad'); if (G.tries >= 2) help(k);
   };
 }
 function answered(ok) {
-  const q = G.q, k = q.it; G.lock = true; if (!q.again) { mark(k, q.type === 'vaakuna' ? 'v' : 'k', ok); G.n++; if (!ok && !G.daily && G.qs.length > 2) G.qs.push({ ...q, again: true }); } G.log?.push(ok); G.shown = new Set([k.id]); if (V.mark !== k) { const f = V.fill; V.fill = i => i === k ? TINT[k.tint] : f(i); } G.qs.shift(); const g = G; dirty = true; count();
+  const q = G.q, k = q.it; G.lock = true; help(null); if (!q.again) { mark(k, q.type === 'vaakuna' ? 'v' : 'k', ok); G.n++; if (!ok && !G.daily && G.qs.length > 2) G.qs.push({ ...q, again: true }); } G.log?.push(ok); G.shown = new Set([k.id]); if (V.mark !== k) { const f = V.fill; V.fill = i => i === k ? TINT[k.tint] : f(i); } G.qs.shift(); const g = G; dirty = true; count();
   setTimeout(() => G === g && ask(), ok ? 850 : 1500);
 }
 function tapFind(x, y) {
   if (G.lock) return; const k = G.q.it, [a, b] = wxy(x, y), o = hit(k.isReg ? MAAK : G.q.scope ? REG(G.q.scope).own : KUNNAT, a, b);
   if (o === k || targetHit(k, x, y)) { snd('ok'); navigator.vibrate?.(12); flash(k, '#ffffff', 420); say(k.name, 'ok', 900); return answered(!G.tries && !G.told); }
-  if (!o) return; snd('no'); flash(o, '#c02637', 700); G.tries++; if (G.told) return; if (G.tries >= 3) return reveal(); say(`Siinä on ${o.name}`, 'bad');
+  if (!o) return; snd('no'); flash(o, '#c02637', 700); G.tries++; if (!G.told) say(`${k.name} ei ole tässä`, 'bad');
 }
-function reveal() { if (G.lock || G.told) return; G.told = true; G.tries = 3; const k = G.q.it, g = G; say(`${k.name} on tässä. Napauta sitä.`, '', 2600); const loop = () => { if (G === g && G.told && G.q?.it === k && !G.lock) { flash(k, '#f6a800', 600, 2); setTimeout(loop, 1400); } }; loop(); }
+function reveal() { if (G.lock || G.told) return; G.told = true; const k = G.q.it, g = G; say(`${k.name} on tässä. Napauta sitä.`, '', 2600); const loop = () => { if (G === g && G.told && G.q?.it === k && !G.lock) { flash(k, '#f6a800', 600, 2); setTimeout(loop, 1400); } }; loop(); }
 function choose(o, b) {
   if (G.lock) return; const k = G.q.it; if (o === k) { b.classList.add('yes'); snd('ok'); if (G.q.type === 'nimea') flash(k, '#ffffff', 420); return answered(!G.tries); }
-  if (b.classList.contains('no')) return; b.classList.add('no'); G.tries++; snd('no'); if (G.q.type === 'nimea') flash(o, '#c02637', 900); if (G.tries >= 2 || G.daily) { document.querySelector(`.opt[data-id="${k.id}"]`).classList.add('yes'); answered(false); }
+  if (b.classList.contains('no')) return; b.classList.add('no'); G.tries++; snd('no'); navigator.vibrate?.([30, 40, 30]); if (G.tries >= 2) help(k);
 }
 
 /* Parit: vaakunat ja nimet */
 function startPairs(list) {
-  const n = list.length, c = Math.ceil(n / 6); G.boards = Array.from({ length: c }, (_, i) => list.slice(Math.round(i * n / c), Math.round((i + 1) * n / c))); show('bar', 'board'); G.err = {}; prompt('Vedä vaakuna nimen päälle', G.reg ? REG(G.reg).name : SETN[G.set]); board();
+  const n = list.length, c = Math.ceil(n / 6); G.boards = Array.from({ length: c }, (_, i) => list.slice(Math.round(i * n / c), Math.round((i + 1) * n / c))); show('bar', 'board'); G.err = {}; prompt('Vedä vaakuna nimelle', G.reg ? REG(G.reg).name : SETN[G.set]); board();
 }
 function board() {
   const B = G.boards.shift(); if (!B) return finish(); G.sel = null; G.open = new Set(B.map(k => k.id)); const bin = $('bin'), C = el('div', 'coats'), N = el('div', 'names'); bin.replaceChildren(C, N); C.style.gridTemplateColumns = `repeat(${[0, 1, 2, 3, 2][B.length] || 3},1fr)`;
@@ -363,8 +371,8 @@ function grab(b, k, side) {
 function sel(s) { G.sel = s; document.querySelectorAll('#board .sel').forEach(b => b.classList.remove('sel')); if (s) { s.b.classList.add('sel'); snd('nap'); } }
 function pair(v, n) {
   const cb = document.querySelector(`.ct[data-id="${v.id}"]`), nb = document.querySelector(`.nm[data-id="${n.id}"]`); sel(null);
-  if (v === n) { const ok = !G.err[v.id]; mark(v, 'v', ok); cb.classList.add('done'); nb.classList.add('done'); if (!ok) nb.classList.add('miss'); nb.classList.remove('hint'); nb.innerHTML = `<img src="${v.coat}" alt=""><span>${v.name}</span>`; G.open.delete(v.id); G.n++; count(); snd('ok'); navigator.vibrate?.(12); if (!G.open.size) { const g = G; setTimeout(() => G === g && board(), 1100); } return; }
-  G.err[v.id] = (G.err[v.id] || 0) + 1; snd('no'); navigator.vibrate?.([30, 40, 30]); nb.classList.add('shake'); setTimeout(() => nb.classList.remove('shake'), 400); say(`Ei ole ${n.name}`, 'bad', 1100); if (G.err[v.id] >= 2) document.querySelector(`.nm[data-id="${v.id}"]`).classList.add('hint');
+  if (v === n) { const ok = !G.err[v.id]; mark(v, 'v', ok); cb.classList.add('done'); nb.classList.add('done'); if (!ok) nb.classList.add('miss'); nb.classList.remove('hint'); if (G.help === v) help(null); nb.innerHTML = `<img src="${v.coat}" alt=""><span>${v.name}</span>`; G.open.delete(v.id); G.n++; count(); snd('ok'); navigator.vibrate?.(12); if (!G.open.size) { const g = G; setTimeout(() => G === g && board(), 1100); } return; }
+  G.err[v.id] = (G.err[v.id] || 0) + 1; snd('no'); navigator.vibrate?.([30, 40, 30]); nb.classList.add('shake'); setTimeout(() => nb.classList.remove('shake'), 400); say(`Ei ole ${n.name}`, 'bad', 1100); if (G.err[v.id] >= 2) help(v);
 }
 
 /* ---------- Loppu ---------- */
