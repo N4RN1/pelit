@@ -106,8 +106,8 @@ dialog small{color:var(--mute);font-size:15px;font-variant-numeric:tabular-nums}
  #say{left:296px}
  #homebar{right:430px;padding:24px 0 0 28px}
  #zoom{right:auto;left:16px;top:auto;bottom:16px}
- #tray{left:auto;top:0;width:260px;flex-wrap:wrap;align-content:flex-start;overflow:hidden auto;touch-action:pan-y;padding:14px}
- .pc{width:112px;touch-action:none}
+ #tray{left:auto;top:0;width:260px;flex-wrap:wrap;align-content:flex-start;overflow:hidden auto;touch-action:pan-y;padding:14px;align-items:flex-start}
+ .pc{width:112px;touch-action:pan-y}
  .names{grid-template-columns:repeat(3,1fr)}
  #board{padding-top:96px}
 }
