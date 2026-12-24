@@ -22,10 +22,11 @@ h1,h2{margin:0;font-weight:900;letter-spacing:-.03em;line-height:1}
 #aname{flex:1;min-width:0;min-height:48px;border-radius:12px;background:var(--soft);font-weight:800;font-size:19px;line-height:1.1;padding:6px 10px;text-align:center}
 #aname small,.mode small{display:block;font-weight:500;font-size:15px;color:var(--mute);line-height:1.2;margin-top:2px}
 #modes{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
-.mode{grid-column:span 2;min-height:62px;border-radius:12px;background:var(--soft);font-weight:700;font-size:16px;line-height:1.12;padding:8px}
-.mode.big{grid-column:span 3;min-height:112px;color:var(--ink);font-weight:900;font-size:21px;letter-spacing:-.01em;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;padding:12px}
+.mode{grid-column:span 3;min-height:46px;border-radius:12px;background:var(--soft);font-weight:700;font-size:16px;line-height:1.12;padding:8px}
+.mode.big{grid-column:span 3;min-height:100px;color:var(--ink);font-weight:900;font-size:21px;letter-spacing:-.01em;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;padding:12px}
 .mode.big svg,.mode.big img{height:42px;width:auto}
 .mode.a{background:var(--sun)}.mode.b{background:#8ed1c4}
+#resume{min-height:46px;border-radius:12px;background:var(--ink);color:#fff;font-weight:700;font-size:16px;padding:6px 12px;line-height:1.15}
 #extra{display:flex;gap:8px}
 #extra button{flex:1;min-height:46px;border-radius:12px;box-shadow:inset 0 0 0 2px var(--line);font-weight:700;font-size:16px;line-height:1.1;padding:4px 6px}
 #bar{position:fixed;z-index:5;top:calc(8px + var(--st));left:8px;right:8px;background:var(--paper);border-radius:16px;min-height:60px;padding:8px;display:flex;align-items:center;gap:10px;overflow:hidden}
@@ -73,6 +74,8 @@ h1,h2{margin:0;font-weight:900;letter-spacing:-.03em;line-height:1}
 .nm.done{background:var(--ink);color:#fff}
 .nm.miss{background:#6b4a2c;color:#fff}
 .nm.hint{animation:pulse .7s infinite alternate}
+.over{box-shadow:inset 0 0 0 4px var(--ink);background:#fff3c8}
+#brd[aria-pressed=true]{background:var(--ink);color:#fff}
 @keyframes pulse{to{box-shadow:inset 0 0 0 5px var(--sun)}}
 .shake{animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-7px)}50%{transform:translateX(6px)}75%{transform:translateX(-4px)}}
@@ -98,7 +101,8 @@ dialog::backdrop{background:#17324a99}
 dialog button{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;width:100%;min-height:50px;padding:5px 16px;text-align:left;font-weight:700;border-bottom:1px solid var(--line)}
 dialog button img{height:36px;justify-self:center}
 dialog button[aria-current=true]{background:#fff3c8}
-dialog small{color:var(--mute);font-size:15px;font-variant-numeric:tabular-nums}
+dialog small{color:var(--mute);font-size:14px;line-height:1.35;display:grid;grid-template-columns:auto 62px;gap:2px 8px;align-items:center}
+dialog u{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--ok) var(--p),var(--line) 0)}
 @media (min-width:820px){
  .sheet{left:auto;right:16px;bottom:16px;width:400px;border-radius:20px;max-height:calc(100svh - 32px);padding:18px}
  #home{top:50%;bottom:auto;transform:translateY(-50%)}
@@ -111,5 +115,6 @@ dialog small{color:var(--mute);font-size:15px;font-variant-numeric:tabular-nums}
  .names{grid-template-columns:repeat(3,1fr)}
  #board{padding-top:96px}
 }
-@media (max-height:700px) and (max-width:819px){.mode.big{min-height:84px;font-size:19px}.mode.big svg,.mode.big img{height:28px}.mode{min-height:50px}#homebar h1{font-size:40px}.sheet{gap:8px;padding-top:10px}.nm{min-height:52px;font-size:17px}.nm img{height:40px}}
+@media (max-height:700px) and (max-width:819px){.mode.big{min-height:84px;font-size:19px}.mode.big svg,.mode.big img{height:28px}.mode{min-height:44px}#homebar h1{font-size:40px}.sheet{gap:8px;padding-top:10px}.nm{min-height:52px;font-size:17px}.nm img{height:40px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-height:500px) and (orientation:landscape){#bin{grid-template-rows:1fr;grid-template-columns:1.2fr 1fr;max-width:none}.names{grid-template-columns:1fr 1fr;align-content:center}#board{padding-top:78px}.ct{padding:6px}}

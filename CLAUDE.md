@@ -1,6 +1,6 @@
 # Aarnin pelit – ohjeet Claudelle
 
-Säännöt koskevat aina kaikkea, mikä liittyy palvelimeen: palvelin, etusivu, kaikki nykyiset pelit (Impostori, Ruskamaa, Molari) ja kaikki uudet.
+Säännöt koskevat aina kaikkea, mikä liittyy palvelimeen: palvelin, etusivu, kaikki nykyiset pelit (Impostori, Ruskamaa, Molari, Kartturi) ja kaikki uudet.
 
 ## Aliagentit
 - Sonnet-aliagentteja saa käyttää kysymättä, enintään kolmea.
@@ -17,3 +17,8 @@ Säännöt koskevat aina kaikkea, mikä liittyy palvelimeen: palvelin, etusivu, 
 - Kulkijan polulla käytetään vain aitoja laattoja (`aito: true`). Säännöt seuraavat alkuperäistä lautapeliä: siirrolla vapautuva kulkija on käytettävissä vasta seuraavalla omalla vuorolla.
 - Uudet laatat lisätään `DEF`-listan loppuun, jotta tallennetut pelit ja pulmat toistuvat samoina.
 - Äänet tehdään tiedostossa `tyokalut/aanet.py` ja soitetaan funktiolla `snd('nimi', kohta)`. Ei valmiita äänitteitä.
+
+## Kartturi
+- Kunnat harjoitellaan oletuksena maakunta kerrallaan, ja kartalla näkyy vain se maakunta (Aarnin siskon toive).
+- Oulun vaakunaa ei lisätä ilman kaupungin lupaa.
+- Tilojen nimet: Aseta kartalle, Yhdistä vaakunat, Etsi kartalta, Nimeä alue, Vaakuna kartalle, Tunnista vaakuna.

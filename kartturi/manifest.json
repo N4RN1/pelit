@@ -1,0 +1,24 @@
+{
+ "name": "Kartturi",
+ "short_name": "Kartturi",
+ "lang": "fi",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#9fd0e6",
+ "theme_color": "#9fd0e6",
+ "icons": [
+  {
+   "src": "kuvake-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any maskable"
+  },
+  {
+   "src": "kuvake-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any maskable"
+  }
+ ]
+}

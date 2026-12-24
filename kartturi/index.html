@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Kartturi</title>
 <meta name="description" content="Opi Suomen maakunnat, kunnat ja kaupungit kartalta ja vaakunoista.">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="kuvake-192.png">
 <meta name="theme-color" content="#9fd0e6">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317324a'/%3E%3Cpath d='M7 6h18v10c0 6-4 9-9 11-5-2-9-5-9-11z' fill='%23f6c945'/%3E%3Cpath d='M7 14l9-8h9v5L12 24c-3-2-5-4-5-8z' fill='%234fb8a8'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="tyyli.css?v=1">
@@ -22,6 +23,7 @@
     <button role="radio" data-s="m">Maakunnat</button><button role="radio" data-s="k">Kunnat</button><button role="radio" data-s="c">Kaupungit</button>
   </div>
   <div id="area"><button class="ic flat" id="aprev" aria-label="Edellinen maakunta"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="aname"></button><button class="ic flat" id="anext" aria-label="Seuraava maakunta"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  <button id="resume" hidden></button>
   <div id="modes"></div>
   <div id="extra"></div>
 </section>
@@ -33,7 +35,7 @@
   <i id="prog"></i>
 </header>
 <div id="say" role="status" aria-live="polite"></div>
-<div id="zoom"><button class="ic" id="zin" aria-label="Lähennä"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="ic" id="zout" aria-label="Loitonna"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button class="ic" id="zfit" aria-label="Koko alue näkyviin"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+<div id="zoom"><button class="ic" id="brd" aria-label="Piilota alueiden rajat" hidden><svg viewBox="0 0 24 24"><path d="M4 7l6-3 10 4v9l-7 3-9-4z"/><path d="M10 4l2 8 8 1M12 12l-3 6" stroke-dasharray="1 4"/></svg></button><button class="ic" id="zin" aria-label="Lähennä"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="ic" id="zout" aria-label="Loitonna"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button class="ic" id="zfit" aria-label="Koko alue näkyviin"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
 
 <section id="tray" hidden></section>
 <section id="dock" class="sheet" hidden></section>
