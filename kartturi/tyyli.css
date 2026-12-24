@@ -46,9 +46,11 @@ h1,h2{margin:0;font-weight:900;letter-spacing:-.03em;line-height:1}
 #tray{position:fixed;z-index:4;left:0;right:0;bottom:0;background:var(--paper);display:flex;gap:8px;overflow-x:auto;padding:10px 10px calc(10px + var(--sb));touch-action:pan-x;scrollbar-width:none}
 #tray::-webkit-scrollbar{display:none}
 .pc{flex:none;width:104px;height:112px;border-radius:12px;background:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:6px 4px;font-weight:700;font-size:15px;line-height:1.05;touch-action:pan-x;text-align:center}
-.pc canvas{position:static;width:80px;height:62px;pointer-events:none;touch-action:inherit}
 .pc img{height:96px;max-width:92px;object-fit:contain;margin:auto;pointer-events:none}
 .pc span{display:grid;place-items:center;min-height:32px;overflow-wrap:anywhere;hyphens:auto}
+#tray:has(.nimi){display:grid;grid-template-rows:repeat(2,50px);grid-auto-flow:column;grid-auto-columns:max-content;justify-content:start}
+.pc.nimi{width:auto;height:50px;flex-direction:row;justify-content:flex-start;gap:7px;padding:4px 14px 4px 9px;font-size:17px;font-weight:800;text-align:left}
+.nimi svg{height:28px;flex:none;fill:#c02637;pointer-events:none}.nimi circle{fill:#fff}
 .pc.sel{box-shadow:inset 0 0 0 3px var(--ink);background:#fff3c8}
 .pc.lift{opacity:.25}
 /* Vastausvaihtoehdot */
@@ -69,6 +71,7 @@ h1,h2{margin:0;font-weight:900;letter-spacing:-.03em;line-height:1}
 .ct.done{background:none;visibility:hidden}
 .ct.lift img{opacity:.25}
 .names{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.names:has(:nth-child(7)) .nm{min-height:54px}.names:has(:nth-child(7)) .nm img{height:42px}
 .nm{min-height:64px;border-radius:12px;background:var(--paper);font-weight:800;font-size:18px;line-height:1.05;padding:6px 8px;display:flex;align-items:center;justify-content:center;gap:10px;touch-action:none;overflow-wrap:anywhere}
 .nm img{height:50px;pointer-events:none}
 .nm.done{background:var(--ink);color:#fff}
@@ -112,6 +115,7 @@ dialog u{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--ok)
  #zoom{right:auto;left:16px;top:auto;bottom:16px}
  #tray{left:auto;top:0;width:260px;flex-wrap:wrap;align-content:flex-start;overflow:hidden auto;touch-action:pan-y;padding:14px;align-items:flex-start}
  .pc{width:112px;touch-action:pan-y}
+ #tray:has(.nimi){grid-template-rows:none;grid-auto-rows:50px;grid-auto-flow:row;grid-template-columns:1fr;justify-content:stretch}
  .names{grid-template-columns:repeat(3,1fr)}
  #board{padding-top:96px}
 }

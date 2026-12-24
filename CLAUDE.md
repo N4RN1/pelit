@@ -22,3 +22,5 @@ Säännöt koskevat aina kaikkea, mikä liittyy palvelimeen: palvelin, etusivu, 
 - Kunnat harjoitellaan oletuksena maakunta kerrallaan, ja kartalla näkyy vain se maakunta (Aarnin siskon toive).
 - Oulun vaakunaa ei lisätä ilman kaupungin lupaa.
 - Tilojen nimet: Aseta kartalle, Yhdistä vaakunat, Etsi kartalta, Nimeä alue, Vaakuna kartalle, Tunnista vaakuna.
+- Peli ei saa paljastaa vastausta: raahattavana on vain nimi ja nasta, ei alueen muotoa, ja vastauksen ei pidä selvitä poissulkemalla.
+- Nosta `?v=N` tiedostossa `kartturi/index.html`, kun pelin tiedostot muuttuvat.

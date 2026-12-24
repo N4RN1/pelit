@@ -9,8 +9,7 @@ if(icon){const z=h*.8/(ALLBB[3]-ALLBB[1]);base(z,w/2-(ALLBB[0]+ALLBB[2])/2*z,h*.
 // kansi: eteläinen Suomi vinossa, yksi pala nostettuna irti
 const z=.0265,k=REG(13);const ang=-.1;const M=(f,dx=0,dy=0,s=1)=>{g.setTransform(1,0,0,1,0,0);g.translate(385+dx,640+dy);g.rotate(ang);g.scale(z*s,z*s);g.translate(-18200,-44200);f()};
 M(()=>{g.fillStyle='#d9e3e8';g.fill(NEIGH);g.lineJoin='round';KUNNAT.forEach(m=>{g.fillStyle=m.reg===13?'#fff':mix(TINT[REG(m.reg).tint],1);g.fill(m.path)});g.fillStyle='#6db4d9';g.globalAlpha=.6;g.fill(LAKES);g.globalAlpha=1;g.strokeStyle='#17324a55';g.lineWidth=1.3/z;g.stroke(E_MUN);g.strokeStyle='#17324a';g.lineWidth=3.4/z;g.stroke(E_REG);g.lineWidth=1.8/z;g.stroke(E_COAST)});
-const D=[96,-92];M(()=>{g.fillStyle='#17324a55';g.fill(k.path);},D[0]-30,D[1]+46,1.06);
-M(()=>{g.fillStyle=TINT[k.tint];g.fill(k.path);g.save();g.clip(k.path);g.fillStyle='#6db4d9';g.globalAlpha=.6;g.fill(LAKES);g.restore();g.strokeStyle='#17324a';g.lineWidth=1.6/z;g.stroke(k.inner);g.lineWidth=6/z;g.stroke(k.edge)},D[0],D[1],1.06);
+g.setTransform(3.6,0,0,3.6,395,612);g.beginPath();g.ellipse(6,1,13,4,-.2,0,7);g.fillStyle='#17324a44';g.fill();g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-8,-13,-14,-19,-14,-27);g.arc(0,-27,14,Math.PI,0);g.bezierCurveTo(14,-19,8,-13,0,0);g.fillStyle='#c02637';g.fill();g.strokeStyle='#17324a';g.lineWidth=2;g.lineJoin='round';g.stroke();g.fillStyle='#fff';g.beginPath();g.arc(0,-27,5.5,0,7);g.fill();
 g.setTransform(1,0,0,1,0,0);
 const put=async(id,x,y,h1,r)=>{const i=new Image;i.src=I[id].coat;await i.decode();const w1=h1*i.naturalWidth/i.naturalHeight;g.save();g.translate(x,y);g.rotate(r);g.shadowColor='#17324a88';g.shadowBlur=16;g.shadowOffsetY=10;g.drawImage(i,-w1/2,-h1/2,w1,h1);g.restore()};
 g.imageSmoothingQuality='high';await put('244',128,470,200,-.14);await put('698',640,775,176,.1);await put('317',210,770,176,.07);
