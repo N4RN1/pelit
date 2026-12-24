@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Kartturi</title>
+<meta name="description" content="Opi Suomen maakunnat, kunnat ja kaupungit kartalta ja vaakunoista.">
+<meta name="theme-color" content="#9fd0e6">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317324a'/%3E%3Cpath d='M7 6h18v10c0 6-4 9-9 11-5-2-9-5-9-11z' fill='%23f6c945'/%3E%3Cpath d='M7 14l9-8h9v5L12 24c-3-2-5-4-5-8z' fill='%234fb8a8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="tyyli.css?v=1">
+</head>
+<body>
+<canvas id="map"></canvas><canvas id="over"></canvas>
+
+<header id="homebar">
+  <h1>Kartturi</h1>
+  <div class="tools"><a class="ic" href="../" aria-label="Aarnin pelit"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></a><button class="ic" id="snd" aria-label="Äänet"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="wave" d="M17 8.500a5 5 0 0 1 0 7"/></svg></button></div>
+</header>
+
+<section id="home" class="sheet" aria-label="Valikko">
+  <div class="seg" id="sets" role="radiogroup" aria-label="Mitä harjoitellaan">
+    <button role="radio" data-s="m">Maakunnat</button><button role="radio" data-s="k">Kunnat</button><button role="radio" data-s="c">Kaupungit</button>
+  </div>
+  <div id="area"><button class="ic flat" id="aprev" aria-label="Edellinen maakunta"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="aname"></button><button class="ic flat" id="anext" aria-label="Seuraava maakunta"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+  <div id="modes"></div>
+  <div id="extra"></div>
+</section>
+
+<header id="bar" hidden>
+  <button class="ic" id="quit" aria-label="Lopeta kierros"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div id="prompt"><small id="ptop"></small><strong id="pname"></strong></div>
+  <div id="count"></div>
+  <i id="prog"></i>
+</header>
+<div id="say" role="status" aria-live="polite"></div>
+<div id="zoom"><button class="ic" id="zin" aria-label="Lähennä"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button><button class="ic" id="zout" aria-label="Loitonna"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button class="ic" id="zfit" aria-label="Koko alue näkyviin"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+
+<section id="tray" hidden></section>
+<section id="dock" class="sheet" hidden></section>
+<section id="board" hidden><div id="bin"></div></section>
+<section id="end" class="sheet" hidden></section>
+<section id="browse" class="sheet" hidden></section>
+<dialog id="areas"></dialog>
+
+<script src="data.js?v=1"></script>
+<script src="peli.js?v=1"></script>
+</body>
+</html>
