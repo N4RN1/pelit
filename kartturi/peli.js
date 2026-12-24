@@ -1,5 +1,5 @@
 'use strict';
-/* Kartturi: Suomen maakuntien, kuntien ja kaupunkien opettelupeli */
+/* Kartturi: Suomen maakuntien, kuntien ja kaupunkien sekä maailman maiden opettelupeli */
 const $ = i => document.getElementById(i), TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; return e; };
 const shuffle = (a, r = Math.random) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -9,7 +9,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, wide = () =>
 /* ---------- Tallennus ---------- */
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('kartturi.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('kartturi.' + k, JSON.stringify(v)); } catch {} } };
 const know = store.get('osaaminen', { k: {}, v: {} }), best = store.get('ennatykset', {}), daily = store.get('paiva', { last: '', streak: 0, res: null });
-const conf = Object.assign({ set: 'm', area: 17, snd: true, type: false, borders: true }, store.get('asetukset', {}));
+const conf = Object.assign({ set: 'm', area: 17, snd: true, type: false, borders: true, warea: 'w1', name: '' }, store.get('asetukset', {}));
 const saveConf = () => store.set('asetukset', conf);
 const day = (o = 0) => new Date(Date.now() + o * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Helsinki' });
 const dayNo = () => Math.floor(Date.parse(day()) / 864e5), GAP = [0, 1, 2, 5, 12, 30];
@@ -58,6 +58,31 @@ const TINT = ['#f6c945', '#86c166', '#4fb8a8', '#a48ad8', '#f2994b', '#ee8fb2'];
 const mix = (c, t) => { const n = parseInt(c.slice(1), 16); return `rgb(${[16, 8, 0].map(s => Math.round(255 + ((n >> s & 255) - 255) * t)).join()})`; };
 const imgs = {}; function img(it) { if (!it.coat) return null; if (!imgs[it.id]) { const i = imgs[it.id] = new Image(); i.onload = () => { i.ok = true; dirty = true; }; i.src = it.coat; } return imgs[it.id]; }
 
+/* ---------- Maailma: ladataan vasta tarvittaessa. Joka maanosalla on oma projektionsa. ---------- */
+const MAAT = [], MANT = [['w1', 'Eurooppa'], ['w2', 'Aasia'], ['w3', 'Afrikka'], ['w4', 'Pohjois- ja Väli-Amerikka'], ['w5', 'Etelä-Amerikka'], ['w6', 'Oseania']].map(([code, name]) => I['m' + code] = { id: 'm' + code, code, name, world: true, own: [] });
+let WG = null, geo = 'fi', loading = null; const geos = {};
+function loadWorld() {
+  return loading ||= new Promise((ok, no) => { const e = document.createElement('script'); e.src = 'maailma.js?v=1'; e.onload = ok; e.onerror = no; document.head.append(e); }).then(() => {
+    for (const [id, name, sv, reg, size, tint] of window.MAAILMA.k) { const k = { id, name, sv, reg, pop: size, tint, world: true, coat: null, bb: [0, 0, 0, 0] }; MAAT.push(I[id] = k); REG(reg).own.push(k); }
+  }).catch(e => { loading = null; throw e; });
+}
+function setGeo(key) { // vaihtaa maiden muodot valitun kartan projektioon
+  if (geo === key) return; geo = key; if (key === 'fi') { WG = null; return; }
+  if (!geos[key]) {
+    const g = window.MAAILMA.g[key], arcs = g.a.map(dec), own = arcs.map(() => 0), shapes = new Map(), ctx = new Path2D(), coast = new Path2D(), inner = new Path2D(), ctxLine = new Path2D();
+    const ring = r => { const o = []; for (const i of r) { const a = i >= 0 ? arcs[i] : arcs[~i].slice().reverse(); for (let j = o.length ? 1 : 0; j < a.length; j++) o.push(a[j]); } return o; };
+    for (const p of g.x) for (const r of p) { line(ctx, ring(r), 1); r.forEach(i => line(ctxLine, arcs[i >= 0 ? i : ~i])); }
+    for (const [id, lx, ly, ms, bw, polys] of g.k) { const path = new Path2D(), bb = [1e9, 1e9, -1e9, -1e9]; for (const p of polys) for (const r of p) { r.forEach(i => own[i >= 0 ? i : ~i]++); const q = ring(r); line(path, q, 1); for (const [x, y] of q) { bb[0] = Math.min(bb[0], x); bb[1] = Math.min(bb[1], y); bb[2] = Math.max(bb[2], x); bb[3] = Math.max(bb[3], y); } } shapes.set(I[id], { lx, ly, ms, bw, path, edge: path, bb }); }
+    arcs.forEach((a, i) => own[i] && line(own[i] > 1 ? inner : coast, a)); geos[key] = { bb: g.b, ctx, ctxLine, coast, inner, shapes };
+  }
+  WG = geos[key]; WG.shapes.forEach((v, k) => Object.assign(k, v));
+}
+const tiny = k => k.world && k.ms * cam.z < 9; // näin pieni maa näytetään pisteenä
+function at(list, x, y) { // alue ruudun kohdassa; pisteenä näkyvä maa menee ison naapurin edelle
+  if (WG) { let b = null, m = 9; for (const k of list) if (tiny(k)) { const [p, q] = sxy(k.lx, k.ly), d = Math.hypot(p - x, q - y); if (d < m) { m = d; b = k; } } if (b) return b; }
+  return hit(list, ...wxy(x, y));
+}
+
 /* ---------- Kartan piirto ---------- */
 let W = 0, H = 0, DPR = 1, dirty = true, cam = { x: 0, y: 0, z: .01 }, goal = null, home = null;
 let V = { scope: null, unit: 'm', fill: () => '#fff', label: () => false, mark: null, coats: null, borders: true }; // mitä kartta juuri nyt näyttää
@@ -73,15 +98,16 @@ function camFor(bb) {
   const w = W - pad.l - pad.r, h = H - pad.t - pad.b, z = Math.min(w / (bb[2] - bb[0]), h / (bb[3] - bb[1]));
   return { z, x: (bb[0] + bb[2]) / 2 - (pad.l - pad.r) / 2 / z, y: (bb[1] + bb[3]) / 2 - (pad.t - pad.b) / 2 / z };
 }
-function fit(bb, now) { home = camFor(bb); home.bb = bb; const g = { x: home.x, y: home.y, z: home.z }; if (now || calm) { cam = g; goal = null; } else goal = { from: { ...cam }, to: g, t: performance.now() }; dirty = true; }
-function zoomAt(f, x = W / 2, y = (pad.t + H - pad.b) / 2) { goal = null; const [a, b] = wxy(x, y), z = clamp(cam.z * f, home.z * .8, .5); cam.z = z; cam.x = a - (x - W / 2) / z; cam.y = b - (y - H / 2) / z; keep(); dirty = true; }
+let shownGeo = 'fi';
+function fit(bb, now) { if (geo !== shownGeo) { shownGeo = geo; now = true; } home = camFor(bb); home.bb = bb; const g = { x: home.x, y: home.y, z: home.z }; if (now || calm) { cam = g; goal = null; } else goal = { from: { ...cam }, to: g, t: performance.now() }; dirty = true; }
+function zoomAt(f, x = W / 2, y = (pad.t + H - pad.b) / 2) { goal = null; const [a, b] = wxy(x, y), z = clamp(cam.z * f, home.z * .8, WG ? 1.5 : .5); cam.z = z; cam.x = a - (x - W / 2) / z; cam.y = b - (y - H / 2) / z; keep(); dirty = true; }
 function keep() { const b = home.bb; cam.x = clamp(cam.x, b[0] - 500, b[2] + 500); cam.y = clamp(cam.y, b[1] - 500, b[3] + 500); if (cam.z <= home.z * 1.01) { cam.x += (home.x - cam.x) * .5; cam.y += (home.y - cam.y) * .5; } }
 let hatch;
 function draw() {
-  const z = cam.z * DPR, lw = p => p / cam.z, R = V.scope && REG(V.scope), list = V.unit === 'm' ? MAAK : R ? R.own : KUNNAT;
+  const z = cam.z * DPR, lw = p => p / cam.z, R = !WG && V.scope && REG(V.scope), list = V.unit === 'm' ? MAAK : WG ? V.scope ? REG(V.scope).own : MAAT : R ? R.own : KUNNAT;
   cx.setTransform(1, 0, 0, 1, 0, 0); cx.fillStyle = '#9fd0e6'; cx.fillRect(0, 0, map.width, map.height);
   cx.setTransform(z, 0, 0, z, (W / 2 - cam.x * cam.z) * DPR, (H / 2 - cam.y * cam.z) * DPR); cx.lineJoin = cx.lineCap = 'round';
-  cx.fillStyle = '#d9e3e8'; cx.fill(NEIGH, 'evenodd');
+  if (WG) { cx.fillStyle = '#c9d6dd'; cx.fill(WG.ctx, 'evenodd'); cx.strokeStyle = '#b3c3cc'; cx.lineWidth = lw(.8); cx.stroke(WG.ctxLine); } else { cx.fillStyle = '#d9e3e8'; cx.fill(NEIGH, 'evenodd'); }
   if (R) { cx.fillStyle = '#c9d6dd'; MAAK.forEach(m => m !== R && cx.fill(m.path, 'evenodd')); cx.strokeStyle = '#b3c3cc'; cx.lineWidth = lw(1); cx.stroke(E_REG); }
   const [x0, y0] = wxy(0, 0), [x1, y1] = wxy(W, H), vis = list.filter(k => k.bb[2] > x0 && k.bb[0] < x1 && k.bb[3] > y0 && k.bb[1] < y1);
   for (const k of vis) { cx.fillStyle = V.fill(k); cx.fill(k.path, 'evenodd'); if (V.isReg || !V.borders) { cx.strokeStyle = cx.fillStyle; cx.lineWidth = lw(.7); cx.stroke(k.path); } }
@@ -89,20 +115,27 @@ function draw() {
     if (!hatch) { const c = document.createElement('canvas'); c.width = c.height = 12; const q = c.getContext('2d'); q.strokeStyle = '#17324a80'; q.lineWidth = 3; q.beginPath(); for (const o of [-12, 0, 12]) { q.moveTo(o, 12); q.lineTo(o + 12, 0); } q.stroke(); hatch = c; }
     const p = cx.createPattern(hatch, 'repeat'); p.setTransform(new DOMMatrix().scale(.5 / cam.z)); cx.fillStyle = p; cx.fill(k.path, 'evenodd');
   }
+  if (WG) {
+    if (V.borders) { cx.strokeStyle = '#17324a'; cx.lineWidth = lw(V.scope ? 1.1 : .7); cx.stroke(WG.inner); } cx.strokeStyle = '#17324a'; cx.lineWidth = lw(V.scope ? 1.2 : .7); cx.stroke(WG.coast);
+  } else {
   cx.fillStyle = '#6db4d9'; cx.globalAlpha = .62; if (R) { cx.save(); cx.clip(R.path, 'evenodd'); } cx.fill(LAKES); if (R) cx.restore(); cx.globalAlpha = 1;
   if (V.unit === 'k' && V.borders) { cx.strokeStyle = '#35516699'; cx.lineWidth = lw(R ? 1.2 : clamp(cam.z * 40, .4, 1.2)); cx.stroke(R ? R.inner : E_MUN); }
   cx.strokeStyle = '#17324a'; cx.lineWidth = lw(R ? 2.2 : 1.4); if (R) cx.stroke(R.edge); else { if (V.borders || V.unit === 'k') cx.stroke(E_REG); cx.lineWidth = lw(clamp(cam.z * 60, .45, 1.1)); cx.stroke(E_COAST); }
+  }
   if (V.mark) { cx.strokeStyle = '#17324a'; cx.lineWidth = lw(4.5); cx.stroke(V.mark.edge); cx.strokeStyle = '#fff'; cx.lineWidth = lw(1.6); cx.stroke(V.mark.edge); }
   // Vaakunat ja nimet ruudun koordinaateissa
   cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  if (WG) for (const k of vis) if (tiny(k)) {
+    const [x, y] = sxy(k.lx, k.ly), m = k === V.mark; cx.beginPath(); cx.arc(x, y, m ? 9 : V.scope ? 5 : 3, 0, TAU); cx.fillStyle = V.fill(k); cx.fill(); cx.strokeStyle = '#17324a'; cx.lineWidth = m ? 3 : 1.4; cx.stroke(); if (V.miss && V.miss(k)) { cx.beginPath(); cx.arc(x, y, 2, 0, TAU); cx.fillStyle = '#17324a'; cx.fill(); }
+  }
   const box = []; const free = b => box.every(q => b[2] < q[0] || b[0] > q[2] || b[3] < q[1] || b[1] > q[3]) && (box.push(b), true);
   const lab = vis.filter(k => V.label(k)).sort((a, b) => (b === V.mark) - (a === V.mark) || b.pop - a.pop);
   for (const k of lab) {
-    const [x, y] = sxy(k.lx, k.ly), bw = (k.bb[2] - k.bb[0]) * cam.z, ci = V.coats && V.coats(k) && img(k); let ty = y;
+    const [x, y] = sxy(k.lx, k.ly), dot = tiny(k), bw = (k.bw ?? k.bb[2] - k.bb[0]) * cam.z, ci = V.coats && V.coats(k) && img(k); let ty = dot ? y + 13 : y;
     if (ci && ci.ok) { const h = clamp(Math.min(bw, (k.bb[3] - k.bb[1]) * cam.z) * .55, 16, 46), w = h * ci.naturalWidth / ci.naturalHeight; if (free([x - w / 2, y - h / 2, x + w / 2, y + h / 2])) { cx.drawImage(ci, x - w / 2, y - h / 2, w, h); ty = y + h / 2 + 8; } }
     const f = k.isReg ? 14 : clamp(bw / 6, 12, 15); cx.font = `700 ${f}px Gabarito,sans-serif`;
     const parts = cx.measureText(k.name).width > bw * 1.1 && k.name.includes('-') ? k.name.replace('-', '-\n').split('\n') : [k.name], tw = Math.max(...parts.map(p => cx.measureText(p).width)), th = f * parts.length;
-    if (k !== V.mark && tw > bw * 1.7 + 14) continue;
+    if (k !== V.mark && !(dot && V.scope) && tw > bw * 1.7 + 14) continue;
     if (!free([x - tw / 2 - 2, ty - th / 2, x + tw / 2 + 2, ty + th / 2])) continue;
     cx.lineWidth = 3.5; cx.strokeStyle = '#ffffffd9'; cx.fillStyle = '#17324a';
     parts.forEach((p, i) => { const yy = ty + (i - (parts.length - 1) / 2) * f; cx.strokeText(p, x, yy); cx.fillText(p, x, yy); });
@@ -116,7 +149,7 @@ function drawOver(t) {
   if (drag && drag.on) drag.draw();
 }
 const inMap = () => ox.setTransform(cam.z * DPR, 0, 0, cam.z * DPR, (W / 2 - cam.x * cam.z) * DPR, (H / 2 - cam.y * cam.z) * DPR);
-const flash = (it, col, d = 700, n = 1) => fx.push({ t: performance.now(), d: d * n, draw(k) { inMap(); ox.globalAlpha = .75 * Math.abs(Math.sin((n === 1 ? .5 + k / 2 : k * n) * Math.PI)); ox.fillStyle = col; ox.fill(it.path, 'evenodd'); ox.lineJoin = 'round'; ox.strokeStyle = col; ox.lineWidth = 5 / cam.z; ox.stroke(it.edge); ox.globalAlpha = 1; const s = Math.min(it.bb[2] - it.bb[0], it.bb[3] - it.bb[1]) * cam.z; if (n > 1 && s < 60) { ox.setTransform(DPR, 0, 0, DPR, 0, 0); const [x, y] = sxy((it.bb[0] + it.bb[2]) / 2, (it.bb[1] + it.bb[3]) / 2); ox.strokeStyle = col; ox.lineWidth = 4; ox.beginPath(); ox.arc(x, y, 26 + 14 * (1 - (k * n) % 1), 0, TAU); ox.stroke(); } } });
+const flash = (it, col, d = 700, n = 1) => fx.push({ t: performance.now(), d: d * n, draw(k) { inMap(); ox.globalAlpha = .75 * Math.abs(Math.sin((n === 1 ? .5 + k / 2 : k * n) * Math.PI)); ox.fillStyle = col; ox.fill(it.path, 'evenodd'); ox.lineJoin = 'round'; ox.strokeStyle = col; ox.lineWidth = 5 / cam.z; ox.stroke(it.edge); ox.globalAlpha = 1; const s = (it.ms ?? Math.min(it.bb[2] - it.bb[0], it.bb[3] - it.bb[1])) * cam.z; if (s < (n > 1 ? 60 : it.world ? 9 : 0)) { ox.setTransform(DPR, 0, 0, DPR, 0, 0); const [x, y] = it.world ? sxy(it.lx, it.ly) : sxy((it.bb[0] + it.bb[2]) / 2, (it.bb[1] + it.bb[3]) / 2); ox.strokeStyle = col; ox.lineWidth = 4; ox.beginPath(); ox.arc(x, y, n > 1 ? 26 + 14 * (1 - (k * n) % 1) : 12, 0, TAU); ox.stroke(); } } });
 let hadOver = false;
 function frame(t) {
   requestAnimationFrame(frame);
@@ -153,11 +186,13 @@ let ac; function snd(n) {
 let sayT; function say(t, c = '', ms = 1500) { const s = $('say'); s.textContent = t; s.className = 'on ' + c; clearTimeout(sayT); sayT = setTimeout(() => s.className = '', ms); }
 
 /* ---------- Joukot ---------- */
-const SETN = { m: 'Maakunnat', k: 'Kunnat', c: 'Kaupungit' };
-const itemsOf = (set, reg) => set === 'm' ? MAAK : KUNNAT.filter(k => (!reg || k.reg === reg) && (set === 'k' || k.city));
+const SETN = { m: 'Maakunnat', k: 'Kunnat', c: 'Kaupungit', w: 'Maailma' }, WHOLE = set => set === 'w' ? 'Koko maailma' : 'Koko Suomi', unitOf = set => set === 'm' ? 'm' : set === 'w' ? 'w' : 'k';
+const regsOf = set => set === 'w' ? MANT : MAAK, areaOf = set => set === 'm' ? 0 : set === 'w' ? conf.warea : conf.area, setArea = (set, v) => { if (set === 'w') conf.warea = v; else conf.area = v; };
+const areaList = () => G.set === 'm' ? MAAK : G.reg ? REG(G.reg).own : G.set === 'w' ? MAAT : KUNNAT; // mihin kartalla voi osua
+const itemsOf = (set, reg) => set === 'm' ? MAAK : set === 'w' ? reg ? REG(reg).own : MAAT : KUNNAT.filter(k => (!reg || k.reg === reg) && (set === 'k' || k.city));
 const dist = (a, b) => Math.hypot(a.lx - b.lx, a.ly - b.ly);
 const near = (it, pool, n) => pool.filter(k => k !== it).sort((a, b) => dist(it, a) - dist(it, b)).slice(0, n);
-const poolFor = it => it.isReg ? MAAK : KUNNAT;
+const poolFor = it => it.world ? MAAT : it.isReg ? MAAK : KUNNAT;
 const known = (list, s = 'k') => list.filter(k => level(s, k.id) >= 2).length;
 const show = (...ids) => { for (const i of ['homebar', 'home', 'bar', 'zoom', 'tray', 'dock', 'board', 'end', 'browse']) $(i).hidden = !ids.includes(i); };
 function setPad(sheet) { // kartta sovitetaan paneelien väliin
@@ -173,34 +208,36 @@ const MODES = [
   ['parit', 'Yhdistä vaakunat', '', 'big b'],
   ['etsi', 'Etsi kartalta', '', ''], ['nimea', 'Nimeä alue', '', ''], ['vkartta', 'Vaakuna kartalle', '', ''], ['vaakuna', 'Tunnista vaakuna', '', ''],
 ];
+const WMODES = [MODES[0], ['nimea', 'Nimeä alue', '<svg viewBox="0 0 46 42"><path d="M4 12l14-7 13 5 11-3-2 20-12 10-14-5-9 2z" fill="#fff" stroke="#17324a" stroke-width="2.500" stroke-linejoin="round"/><path d="M18 18a5 5 0 1 1 7 5c-2 1-2 2-2 4M23 31v.5" fill="none" stroke="#17324a" stroke-width="3" stroke-linecap="round"/></svg>', 'big b'], ['etsi', 'Etsi kartalta', '', 'full']];
 function goHome(now) {
+  if (conf.set === 'w' && !MAAT.length) return loadWorld().then(() => goHome(now), () => { conf.set = 'm'; goHome(now); say('Maailmankartta ei latautunut', 'bad'); });
   stash(); G = null; $('say').className = ''; drag = null; tapFn = homeTap; document.title = 'Kartturi'; if (!REG(conf.area)) conf.area = conf.set === 'm' ? 17 : 0; saveConf();
-  const set = conf.set, reg = set === 'm' ? 0 : conf.area, list = itemsOf(set, reg), R = reg && REG(reg);
+  const set = conf.set, reg = areaOf(set), list = itemsOf(set, reg), R = reg && REG(reg), W_ = set === 'w'; setGeo(W_ ? reg || 'w0' : 'fi');
   document.querySelectorAll('#sets button').forEach(b => b.setAttribute('aria-checked', b.dataset.s === set));
   $('area').hidden = false; $('aprev').hidden = $('anext').hidden = set === 'm';
-  $('aname').innerHTML = `${set === 'm' ? 'Koko Suomi' : R ? R.name : 'Koko Suomi'}<small>Kartta ${known(list)}/${list.length}, vaakunat ${known(list.filter(k => k.coat), 'v')}/${list.filter(k => k.coat).length}</small>`;
+  $('aname').innerHTML = `${R ? R.name : WHOLE(set)}<small>${W_ ? `Osaat ${known(list)}/${list.length} maata` : `Kartta ${known(list)}/${list.length}, vaakunat ${known(list.filter(k => k.coat), 'v')}/${list.filter(k => k.coat).length}`}</small>`;
   $('modes').innerHTML = ''; const ex = list.find(k => k.coat && k.pop > 5000) || list.find(k => k.coat);
-  for (const [m, t, ic, c] of MODES) { const b = el('button', 'mode ' + c, (m === 'parit' && ex ? `<img src="${ex.coat}" alt="">` : ic) + `<span>${t}</span>`); b.onclick = () => start(m); $('modes').append(b); }
-  const old = store.get('kesken', null); $('resume').hidden = !old; if (old) { $('resume').innerHTML = `Jatka: ${MODES.find(m => m[0] === old.mode)[1]}, ${old.reg ? REG(old.reg).name : SETN[old.set].toLowerCase()} <b>${Object.keys(old.res).length}/${old.items.length}</b>`; $('resume').onclick = () => resume(old); }
+  for (const [m, t, ic, c] of W_ ? WMODES : MODES) { const b = el('button', 'mode ' + c, (m === 'parit' && ex ? `<img src="${ex.coat}" alt="">` : ic) + `<span>${t}</span>`); b.onclick = () => start(m); $('modes').append(b); }
+  const old = store.get('kesken', null); $('resume').hidden = !old; if (old) { $('resume').innerHTML = `Jatka: ${MODES.find(m => m[0] === old.mode)[1]}, ${old.reg ? REG(old.reg).name : old.set === 'w' ? 'koko maailma' : SETN[old.set].toLowerCase()} <b>${Object.keys(old.res).length}/${old.items.length}</b>`; $('resume').onclick = () => resume(old); }
   const due = dueItems(), done = daily.last === day(); $('extra').innerHTML = '';
   const add = (t, f) => { const b = el('button', '', t); b.onclick = f; $('extra').append(b); };
   add(done ? `Päivän 10: ${daily.res.filter(Boolean).length}/10` : 'Päivän 10' + (daily.streak && daily.last === day(-1) ? `, putki ${daily.streak}` : ''), () => done ? endDaily() : startDaily());
-  if (due.length) add(`Kertaa (${Math.min(due.length, 20)})`, startReview); add('Selaa', browse);
+  if (due.length) add(`Kertaa (${Math.min(due.length, 20)})`, startReview); if (!W_) add('Selaa', browse); add('Tulostaulu', () => scores());
   show('homebar', 'home'); setPad('home');
-  V = { scope: reg || null, unit: set === 'm' ? 'm' : 'k', isReg: set === 'm', borders: true, fill: k => set === 'c' && !k.city ? '#e8eef1' : mix(TINT[k.tint], .22 + .78 * Math.min(level('k', k.id), 4) / 4), label: k => level('k', k.id) >= 2 && (set !== 'c' || k.city) };
-  fit(R ? R.bb : ALLBB, now); dirty = true;
+  V = { scope: reg || null, unit: unitOf(set), isReg: set === 'm', borders: true, fill: k => set === 'c' && !k.city ? '#e8eef1' : mix(TINT[k.tint], .22 + .78 * Math.min(level('k', k.id), 4) / 4), label: k => level('k', k.id) >= 2 && (set !== 'c' || k.city) };
+  fit(scopeBB(reg), now); dirty = true;
 }
 function homeTap(x, y) { // kartan napautus valitsee maakunnan
-  const [a, b] = wxy(x, y), k = hit(KUNNAT, a, b); if (!k) return; snd('nap');
+  const W_ = conf.set === 'w', k = at(W_ ? itemsOf('w', conf.warea) : KUNNAT, x, y); if (!k) return; snd('nap'); if (W_) { if (conf.warea) return say(k.name); conf.warea = k.reg; return goHome(); }
   if (conf.set === 'm') return say(REG(k.reg).name); if (conf.area === k.reg) return say(k.name); conf.area = k.reg; goHome();
 }
-document.querySelectorAll('#sets button').forEach(b => b.onclick = () => { conf.set = b.dataset.s; snd('nap'); goHome(); });
-const ORDER = [0, ...MAAK.map(m => m.code)], step = d => { conf.area = ORDER[(ORDER.indexOf(conf.area) + d + ORDER.length) % ORDER.length]; goHome(); };
+document.querySelectorAll('#sets button').forEach(b => b.onclick = () => { conf.set = b.dataset.s; snd('nap'); if (conf.set === 'w' && !MAAT.length) say('Ladataan maailmaa', '', 4000); goHome(); });
+const orderOf = set => [0, ...regsOf(set).map(m => m.code)], step = d => { const o = orderOf(conf.set); setArea(conf.set, o[(o.indexOf(areaOf(conf.set)) + d + o.length) % o.length]); goHome(); };
 $('aprev').onclick = () => step(-1); $('anext').onclick = () => step(1);
 const bar = (a, n) => `<u style="--p:${n ? a / n * 100 : 0}%"></u>`;
 $('aname').onclick = () => {
   if (conf.set === 'm') return; const d = $('areas'); d.innerHTML = '';
-  for (const c of ORDER) { const l = itemsOf(conf.set, c), b = el('button', '', `${c ? `<img src="${REG(c).coat}" alt="" loading="lazy">` : '<i></i>'}<span>${c ? REG(c).name : 'Koko Suomi'}</span><small>Kartta ${bar(known(l), l.length)}Vaakunat ${bar(known(l.filter(k => k.coat), 'v'), l.filter(k => k.coat).length)}</small>`); b.setAttribute('aria-current', c === conf.area); b.onclick = () => { conf.area = c; d.close(); goHome(); }; d.append(b); }
+  const set = conf.set, W_ = set === 'w'; for (const c of orderOf(set)) { const l = itemsOf(set, c), b = el('button', '', `${c && !W_ ? `<img src="${REG(c).coat}" alt="" loading="lazy">` : '<i></i>'}<span>${c ? REG(c).name : WHOLE(set)}</span><small>${W_ ? `${known(l)}/${l.length} ${bar(known(l), l.length)}` : `Kartta ${bar(known(l), l.length)}Vaakunat ${bar(known(l.filter(k => k.coat), 'v'), l.filter(k => k.coat).length)}`}</small>`); if (W_) { b.firstChild.remove(); b.style.gridTemplateColumns = '1fr auto'; } b.setAttribute('aria-current', c === areaOf(set)); b.onclick = () => { setArea(set, c); d.close(); goHome(); }; d.append(b); }
   d.showModal(); d.querySelector('[aria-current=true]')?.scrollIntoView({ block: 'center' });
 };
 $('areas').onclick = e => { if (e.target === $('areas')) $('areas').close(); };
@@ -213,7 +250,7 @@ function pick(list, n, skill) { // heikoimmat ensin, satunnaisuutta mukana
 /* Väärä arvaus ei paljasta mitään. Kahden virheen jälkeen vastauksen saa näkyviin vain pyytämällä. */
 function help(k) { if (G) G.help = k; $('help').hidden = !k; }
 $('help').onclick = () => {
-  const k = G?.help; if (!k || G.lock) return; help(null); snd('nap');
+  const k = G?.help; if (!k || G.lock) return; help(null); snd('nap'); send(k, '?');
   if (G.left) { flash(k, '#f6a800', 600, 4); return say(`${k.name} kuuluu vilkkuvaan kohtaan`, '', 2400); }
   if (G.boards) return document.querySelector(`.nm[data-id="${k.id}"]`)?.classList.add('hint');
   document.querySelector(`.opt[data-id="${k.id}"]`)?.classList.add('yes'); if ($('typed')) say(k.name, '', 1500); answered(false);
@@ -225,33 +262,71 @@ function begin(g) {
 const count = () => { $('count').textContent = `${Math.min(G.n + 1, G.total)}/${G.total}`; $('prog').style.width = G.n / G.total * 100 + '%'; };
 const prompt = (a, b) => { $('ptop').textContent = a; $('pname').textContent = b; $('pname').className = b.length > 15 ? 'long' : ''; };
 const rkey = (g, it, skill) => g.set === 'x' ? skill + it.id : it.id;
-function mark(it, skill, ok, free) { const r = rkey(G, it, skill); if (G.res[r] === undefined) { G.res[r] = ok; if (!ok || !free) learn(skill, it.id, ok); } }
+function mark(it, skill, ok, free) { send(it, it.id); const r = rkey(G, it, skill); if (G.res[r] === undefined) { G.res[r] = ok; if (!ok || !free) learn(skill, it.id, ok); } }
 const RES = ['pala', 'vkartta', 'parit', 'etsi', 'nimea', 'vaakuna'];
 function stash() { // kesken jäänyt kierros talteen
   if (!G || !RES.includes(G.mode) || !$('end').hidden) return; const n = Object.keys(G.res).length;
   if (n && n < G.items.length) store.set('kesken', { mode: G.mode, set: G.set, reg: G.reg, only: G.only, items: G.items.map(k => k.id), res: G.res, s: Date.now() - G.t0 }); else if (n) store.set('kesken', null);
 }
 addEventListener('pagehide', stash);
-function resume(r) {
-  const items = r.items.map(i => I[i]).filter(Boolean), left = items.filter(k => r.res[k.id] === undefined); conf.set = r.set; if (r.set !== 'm') conf.area = r.reg; saveConf();
+async function resume(r) {
+  if (r.set === 'w') { try { await loadWorld(); } catch { return say('Maailmankartta ei latautunut', 'bad'); } }
+  const items = r.items.map(i => I[i]).filter(Boolean), left = items.filter(k => r.res[k.id] === undefined); conf.set = r.set; if (r.set !== 'm') setArea(r.set, r.reg); saveConf();
   begin({ mode: r.mode, set: r.set, reg: r.reg, skill: ['parit', 'vkartta', 'vaakuna'].includes(r.mode) ? 'v' : 'k', items, only: r.only, res: r.res, n: items.length - left.length, t0: Date.now() - r.s }); launch(left);
 }
-function launch(list) { if (G.mode === 'pala' || G.mode === 'vkartta') startTray(list); else if (G.mode === 'parit') startPairs(list); else startQ(list.map(k => ({ type: G.mode, it: k, scope: G.reg || null }))); }
-function start(mode, only) {
-  const set = only ? G?.set ?? conf.set : conf.set, reg = set === 'm' ? 0 : only ? G?.reg ?? conf.area : conf.area, skill = ['parit', 'vkartta', 'vaakuna'].includes(mode) ? 'v' : 'k';
+function launch(list) { setGeo(G.set === 'w' ? G.reg || 'w0' : 'fi'); if (G.mode === 'pala' || G.mode === 'vkartta') startTray(list); else if (G.mode === 'parit') startPairs(list); else startQ(list.map(k => ({ type: G.mode, it: k, scope: G.reg || null }))); }
+let starting = false;
+async function start(mode, only) {
+  if (starting) return; const set = only ? G?.set ?? conf.set : conf.set, reg = only ? G?.reg ?? areaOf(set) : areaOf(set), skill = ['parit', 'vkartta', 'vaakuna'].includes(mode) ? 'v' : 'k';
   let list = only || itemsOf(set, reg); if (skill === 'v') list = list.filter(k => k.coat);
   if (!list.length) return say('Tältä alueelta ei ole vaakunoita');
-  const items = pick(list, only ? 0 : reg || set === 'm' ? 0 : 20, skill);
-  begin({ mode, set, reg, skill, items, only: !!only });
+  starting = true; let run = null, items = null; // tulostauluun kelpaavan kierroksen kysymykset arpoo palvelin
+  try { if (!only && list.length >= 5) { const a = await api('alku', { mode, set, reg }, 1800); items = a.items.map(i => I[i]); if (items.every(Boolean)) run = { id: a.r, i: 0, q: [], busy: false, res: null }; else items = null; } } catch {} starting = false;
+  if (run) run.done = new Promise(ok => run.ok = ok); items ||= pick(list, only ? 0 : reg || set === 'm' ? 0 : 20, skill);
+  begin({ mode, set, reg, skill, items, only: !!only, run });
   store.set('kesken', null); launch(items);
 }
-const gameView = o => { V = Object.assign({ scope: G.reg || null, unit: G.set === 'm' ? 'm' : 'k', isReg: G.set === 'm', borders: conf.borders || G.mode === 'nimea', fill: k => G.res[k.id] !== undefined && G.shown?.has(k.id) ? TINT[k.tint] : G.hidePool || G.pool.has(k.id) ? '#fff' : '#e3eaee', miss: k => G.shown?.has(k.id) && G.res[k.id] === false, label: k => G.shown?.has(k.id) }, o); dirty = true; };
-const scopeBB = s => s ? REG(s).bb : ALLBB;
+
+/* ---------- Tulostaulu: palvelin mittaa ajan, selain lähettää vain vastaukset ---------- */
+async function api(path, d, ms = 8000) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch('../api/kartturi/' + path, d ? { method: 'POST', body: JSON.stringify(d), signal: c.signal } : { signal: c.signal }), j = await r.json(); if (!r.ok) throw Object.assign(new Error(j.m || 'Virhe'), { palvelin: true }); return j; } finally { clearTimeout(t); }
+}
+function send(k, a) { const r = G?.run; if (!r || r.dead) return; r.q.push([k.id, a]); flush(r); }
+async function flush(r) { // vastaukset lähtevät järjestyksessä; katkon jälkeen yritetään uudelleen
+  if (r.busy || !r.q.length) return; r.busy = true; const e = r.q.slice(0, 50);
+  for (let n = 0; ; n++) try { const a = await api('vastaus', { r: r.id, i: r.i, e }); r.i++; r.q.splice(0, e.length); if (a.ms || a.hylatty) r.ok(r.res = a); break; } catch (x) { if (x.palvelin || n > 7) { r.dead = true; r.ok(null); break; } await new Promise(z => setTimeout(z, 400 + n * 500)); }
+  r.busy = false; if (!r.dead) flush(r);
+}
+const time1 = ms => `${Math.floor(ms / 60000)}.${String(Math.floor(ms / 1000) % 60).padStart(2, '0')},${Math.floor(ms / 100) % 10}`;
+const owner = () => { let o = store.get('laite', ''); if (o.length < 16) { o = [...crypto.getRandomValues(new Uint8Array(18))].map(b => b.toString(16).padStart(2, '0')).join(''); store.set('laite', o); } return o; };
+function rankBox(g) { // kierroksen virallinen aika ja tallennus nimellä
+  const D = $('rank'), here = () => G === g && $('rank') === D, re = () => { setPad('end'); fit(home.bb); }; if (!g.run) { D.hidden = true; return; }
+  const slow = setTimeout(() => here() && g.run.q.length && (D.textContent = 'Yhteys pätkii, lähetetään vastauksia…'), 2500);
+  g.run.done.then(r => { clearTimeout(slow); if (!here()) return; if (!r) { D.textContent = 'Yhteys katkesi, joten aikaa ei voi tallentaa tulostauluun.'; return re(); } if (r.hylatty) { D.textContent = 'Aikaa ei hyväksytty tulostauluun.'; return re(); }
+    const pen = r.err * 5 + r.show * 15; $('ltime').textContent = ''; D.innerHTML = `<p><b>Aika ${time1(r.ms)}</b>${pen ? `, josta sakkoa ${pen} s` : ''}. ${r.sija <= r.top ? `Tulostaulussa sija ${r.sija}.` : ''}</p>`; if (r.sija > r.top) return re();
+    const f = el('form', 'row', '<input type="text" id="who" maxlength="12" autocomplete="nickname" placeholder="Nimesi" aria-label="Nimesi"><button class="btn go">Tallenna</button>'), i = f.firstChild; i.value = conf.name; D.append(f); re();
+    f.onsubmit = async e => { e.preventDefault(); const name = i.value.trim(); if (name.length < 2) return say('Kirjoita nimesi'); f.lastChild.disabled = true; try { const a = await api('tallenna', { r: g.run.id, name, o: owner() }); conf.name = name; saveConf(); if (!here()) return; D.innerHTML = `<p><b>${a.vanha ? `Parempi aikasi ${time1(a.vanha)} on jo taulussa, sija ${a.sija}.` : a.sija ? `Tallennettu, sija ${a.sija}.` : 'Tallennettu.'}</b></p>`; const b = el('button', 'btn', 'Katso tulostaulu'); b.onclick = () => scores(g.mode, g.set, g.reg); D.append(b); snd('ok'); re(); } catch (x) { f.lastChild.disabled = false; say(x.palvelin ? x.message : 'Ei yhteyttä, yritä uudelleen', 'bad', 2400); } };
+  });
+}
+function scores(mode, set = conf.set, reg = areaOf(set)) {
+  const d = $('scores'); mode ||= store.get('taulu', 'pala'); d.innerHTML = '<div class="top"><h2>Tulostaulu</h2><button class="ic flat" aria-label="Sulje"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="row"><select aria-label="Pelitila"></select><select aria-label="Alue"></select></div><ol></ol><p class="note">Nopein aika voittaa. Väärä vastaus lisää 5 s ja Näytä 15 s.</p>';
+  const [ms, as] = d.querySelectorAll('select'), ol = d.querySelector('ol'); d.querySelector('button').onclick = () => d.close();
+  const opt = (v, t) => { const o = new Option(t, v); return o; }, group = (t, l) => { const g = document.createElement('optgroup'); g.label = t; g.append(...l); as.append(g); };
+  as.append(opt('m.0', 'Maakunnat')); for (const c of ['w', 'k', 'c']) group(SETN[c], orderOf(c).filter(r => c !== 'c' || !r || itemsOf('c', r).length >= 5).map(r => opt(c + '.' + r, r ? c === 'c' ? REG(r).name + ', kaupungit' : REG(r).name : c === 'w' ? 'Koko maailma, 20 maata' : `Koko Suomi, 20 ${c === 'c' ? 'kaupunkia' : 'kuntaa'}`)));
+  as.value = set + '.' + reg; if (!as.value) as.value = set + '.0'; let turn = 0;
+  const modes = () => { const w = as.value[0] === 'w', v = ms.value || mode; ms.replaceChildren(...(w ? WMODES : MODES).map(m => opt(m[0], m[1]))); ms.value = v; if (!ms.value) ms.value = 'pala'; };
+  const load = async () => { const t = ++turn, [a, r] = as.value.split('.'); store.set('taulu', ms.value); ol.innerHTML = '<li class="tyhja">Haetaan tuloksia…</li>';
+    try { const j = await api(`tulokset?mode=${ms.value}&set=${a}&reg=${r}`); if (t !== turn) return; ol.innerHTML = ''; if (!j.lista.length) ol.append(el('li', 'tyhja', 'Ei vielä aikoja. Ota ensimmäinen sija!')); j.lista.forEach((q, i) => { const li = el('li', q.n === conf.name ? 'oma' : '', `<b>${i + 1}</b><span></span><small>${q.e ? `${q.e} ${q.e === 1 ? 'virhe' : 'virhettä'}` : ''}</small><strong>${time1(q.ms)}</strong>`); li.children[1].textContent = q.n; ol.append(li); }); } catch { if (t === turn) ol.innerHTML = '<li class="tyhja">Tulostaulu ei vastaa. Tarkista yhteys.</li>'; } };
+  as.onchange = () => { modes(); load(); }; ms.onchange = load; modes(); load(); if (!d.open) d.showModal();
+}
+$('scores').onclick = e => { if (e.target === $('scores')) $('scores').close(); };
+const gameView = o => { V = Object.assign({ scope: G.reg || null, unit: unitOf(G.set), isReg: G.set === 'm', borders: conf.borders || G.mode === 'nimea', fill: k => G.res[k.id] !== undefined && G.shown?.has(k.id) ? TINT[k.tint] : G.hidePool || G.pool.has(k.id) ? '#fff' : '#e3eaee', miss: k => G.shown?.has(k.id) && G.res[k.id] === false, label: k => G.shown?.has(k.id) }, o); dirty = true; };
+const scopeBB = s => WG ? WG.bb : s ? REG(s).bb : ALLBB;
 
 /* Palat: muodot tai vaakunat raahataan kartalle */
 function startTray(list) {
   G.left = list.slice(); G.shown = new Set(Object.keys(G.res)); G.sel = null; G.err = {}; G.pool = new Set(itemsOf(G.set, G.reg).map(k => k.id)); show('bar', 'zoom', 'tray'); fillTray(); setPad('tray');
-  brd(); prompt(G.mode === 'pala' ? 'Vedä nimi paikalleen' : 'Vedä vaakuna kunnalleen', G.reg ? REG(G.reg).name : SETN[G.set]); if (G.mode === 'vkartta' && G.set === 'm') $('ptop').textContent = 'Vedä vaakuna maakunnalleen';
+  brd(); prompt(G.mode === 'pala' ? 'Vedä nimi paikalleen' : 'Vedä vaakuna kunnalleen', G.reg ? REG(G.reg).name : G.set === 'w' ? 'Koko maailma' : SETN[G.set]); if (G.mode === 'vkartta' && G.set === 'm') $('ptop').textContent = 'Vedä vaakuna maakunnalleen';
   gameView({ coats: G.mode === 'vkartta' ? k => G.shown.has(k.id) : null }); fit(scopeBB(G.reg)); tapFn = (x, y) => { if (!G.sel) return say(G.mode === 'pala' ? 'Valitse ensin nimi listasta' : 'Valitse ensin vaakuna listasta'); drop(G.sel, x, y); };
 }
 function fillTray() {
@@ -276,7 +351,7 @@ function lift(k, b, touch) {
   b.classList.add('lift'); const ci = img(k), up = touch ? 48 : 0;
   Object.assign(drag, { on: true, at: () => [drag?.x ?? d.x, (drag?.y ?? d.y) - up], draw() {
     const [x, y] = this.at();
-    if (conf.borders) { const [a, b] = wxy(x, y), o = y > pad.t - 10 && hit(G.set === 'm' ? MAAK : G.reg ? REG(G.reg).own : KUNNAT, a, b); if (o) { inMap(); ox.strokeStyle = '#17324a'; ox.lineWidth = 3.5 / cam.z; ox.lineJoin = 'round'; ox.stroke(o.edge); } }
+    if (conf.borders) { const o = y > pad.t - 10 && at(areaList(), x, y); if (o && tiny(o)) { const [p, q] = sxy(o.lx, o.ly); ox.setTransform(DPR, 0, 0, DPR, 0, 0); ox.strokeStyle = '#17324a'; ox.lineWidth = 3.5; ox.beginPath(); ox.arc(p, q, 9, 0, TAU); ox.stroke(); } else if (o) { inMap(); ox.strokeStyle = '#17324a'; ox.lineWidth = 3.5 / cam.z; ox.lineJoin = 'round'; ox.stroke(o.edge); } }
     if (G.mode === 'pala') {
       ox.setTransform(DPR, 0, 0, DPR, x * DPR, y * DPR); ox.lineJoin = 'round'; ox.beginPath(); ox.moveTo(0, 0); ox.bezierCurveTo(-8, -13, -14, -19, -14, -27); ox.arc(0, -27, 14, Math.PI, 0); ox.bezierCurveTo(14, -19, 8, -13, 0, 0); ox.fillStyle = '#c02637'; ox.fill(); ox.strokeStyle = '#fff'; ox.lineWidth = 2; ox.stroke(); ox.fillStyle = '#fff'; ox.beginPath(); ox.arc(0, -27, 5, 0, TAU); ox.fill();
       ox.font = '800 17px Gabarito,sans-serif'; ox.textAlign = 'center'; ox.textBaseline = 'middle'; const w = ox.measureText(k.name).width + 22, mx = clamp(x, w / 2 + 6, W - w / 2 - 6) - x; ox.fillStyle = '#17324a'; ox.beginPath(); ox.roundRect(mx - w / 2, -78, w, 32, 9); ox.fill(); ox.fillStyle = '#fff'; ox.fillText(k.name, mx, -61);
@@ -293,9 +368,9 @@ function drop(k, x, y) {
   if (!G || !G.left.includes(k)) return;
   if (targetHit(k, x, y)) {
     if (G.help === k) help(null); mark(k, G.skill, !G.err[k.id], G.left.length === 1 && G.total > 1 && G.set !== 'c' && (!!G.reg || G.set === 'm')); G.shown.add(k.id); G.left = G.left.filter(q => q !== k); G.n++; if (G.sel === k) G.sel = null; count(); snd('ok'); navigator.vibrate?.(12); flash(k, '#ffffff', 420); dirty = true;
-    if (G.mode === 'vkartta') say(k.name, 'ok'); fillTray(); if (!G.left.length) { const g = G; setTimeout(() => G === g && finish(), 900); } return;
+    if (G.mode === 'vkartta' || tiny(k)) say(k.name, 'ok'); fillTray(); if (!G.left.length) { const g = G; setTimeout(() => G === g && finish(), 900); } return;
   }
-  const [a, b] = wxy(x, y), o = hit(G.set === 'm' ? MAAK : G.reg ? REG(G.reg).own : KUNNAT, a, b); if (!o) return say('Ei osunut kartalle');
+  const o = at(areaList(), x, y); if (!o) return say(WG ? 'Ei osunut maahan' : 'Ei osunut kartalle'); send(k, o.id);
   G.err[k.id] = (G.err[k.id] || 0) + 1; snd('no'); navigator.vibrate?.([30, 40, 30]); flash(o, '#c02637', 600);
   say(G.mode === 'pala' ? `${k.name} ei ole tässä` : 'Vaakuna ei kuulu tähän', 'bad'); if (G.err[k.id] >= 2) help(k);
 }
@@ -304,13 +379,13 @@ function drop(k, x, y) {
 function startQ(qs) { G.qs = qs; G.shown = new Set(); G.pool = new Set(); show('bar', 'zoom'); $('dock').innerHTML = ''; ask(); }
 function ask() {
   const q = G.q = G.qs[0]; if (!q) return finish(); G.tries = 0; G.lock = G.told = false; G.shown.clear(); V.mark = null; count(); const k = q.it, D = $('dock'), keep = q.type === 'nimea' && conf.type && !G.daily && $('typed');
-  const set = k.isReg ? 'm' : G.set === 'x' ? 'k' : G.set; G.pool = new Set(itemsOf(set, q.scope).map(i => i.id)); const scope = q.scope; if (!keep) D.innerHTML = '';
-  const view = { scope, unit: k.isReg ? 'm' : 'k', isReg: !!k.isReg }, again = q.again ? 'Vielä kerran: ' : '';
+  const set = k.isReg ? 'm' : G.set === 'x' ? k.world ? 'w' : 'k' : G.set; setGeo(k.world ? q.scope || 'w0' : 'fi'); G.pool = new Set(itemsOf(set, q.scope).map(i => i.id)); const scope = q.scope; if (!keep) D.innerHTML = '';
+  const view = { scope, unit: k.world ? 'w' : k.isReg ? 'm' : 'k', isReg: !!k.isReg }, again = q.again ? 'Vielä kerran: ' : '';
   if (q.type === 'etsi') {
     prompt(again + (q.scope && G.set === 'x' ? `Etsi (${REG(q.scope).name})` : again ? 'etsi' : 'Etsi kartalta'), k.name); const b = el('button', 'link', 'En tiedä, näytä'); b.onclick = () => reveal(); D.append(b); tapFn = tapFind;
   } else {
     if (q.type === 'vaakuna') { prompt(again + (again ? 'kenen vaakuna?' : 'Kenen vaakuna?'), k.isReg ? 'Maakunta' : REG(k.reg).name); D.append(el('div', 'dcoat', `<img src="${k.coat}" alt="Vaakuna">`)); }
-    else prompt(again + (again ? 'mikä alue?' : 'Mikä alue on korostettu?'), scope ? REG(scope).name : 'Koko Suomi');
+    else prompt(again + (again ? k.world ? 'mikä maa?' : 'mikä alue?' : k.world ? 'Mikä maa on korostettu?' : 'Mikä alue on korostettu?'), scope ? REG(scope).name : WHOLE(set));
     const same = q.type === 'vaakuna' && !k.isReg ? KUNNAT.filter(i => i.reg === k.reg && (G.set !== 'c' || i.city)) : itemsOf(set, scope); let alt = shuffle(near(k, same, 7), G.rnd).slice(0, 3); if (alt.length < 3) alt = [...alt, ...near(k, (k.isReg ? MAAK : REG(k.reg).own).filter(i => !alt.includes(i)), 3 - alt.length)];
     if (q.type === 'nimea' && conf.type && !G.daily) { typing(D); } else {
     const box = el('div', 'opts'); for (const o of shuffle([k, ...alt], G.rnd)) { const b = el('button', 'opt', o.name); b.dataset.id = o.id; b.onclick = () => choose(o, b); box.append(b); } D.append(box); if (q.type === 'nimea' && !G.daily) { const l = el('button', 'link', 'Kirjoita nimi itse'); l.onclick = () => { conf.type = true; saveConf(); ask(); $('typed').focus(); }; D.append(l); } } tapFn = null;
@@ -319,6 +394,7 @@ function ask() {
   if (q.type === 'nimea') { V.mark = k; const f = V.fill; V.fill = i => i === k ? TINT[k.tint] : f(i); V.label = i => i !== k && G.shown.has(i.id); }
   if (q.type === 'vaakuna') { V.label = i => G.shown.has(i.id); }
   if (!home || home.bb !== scopeBB(scope) || home.pb !== pad.b || cam.z > home.z * 1.03) { fit(scopeBB(scope)); home.pb = pad.b; }
+  if (q.type === 'nimea' && WG && !scope) { const r = 5000; fit([k.lx - r, k.ly - r, k.lx + r, k.ly + r]); home = { ...camFor(WG.bb), bb: WG.bb, pb: pad.b }; } // koko maailmassa korostettu maa tuodaan lähelle
 }
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s-]+/g, ' ').trim();
 function typing(D) { // kenttä säilyy kysymysten välillä, jotta näppäimistö pysyy auki
@@ -328,7 +404,7 @@ function typing(D) { // kenttä säilyy kysymysten välillä, jotta näppäimist
   f.onsubmit = e => {
     e.preventDefault(); if (G.lock) return; const v = norm(i.value), k = G.q.it, same = o => norm(o.name) === v || norm(o.sv) === v || norm(o.name).replace(/ (kunta|tl)$/, '') === v; if (!v) return say('Kirjoita ensin nimi');
     if (same(k)) { snd('ok'); say(k.name, 'ok', 900); flash(k, '#ffffff', 420); return answered(!G.tries); }
-    const o = poolFor(k).find(same); G.tries++; snd('no'); i.select(); say(o ? `Ei ole ${o.name}` : 'Ei ihan, yritä vielä', 'bad'); if (G.tries >= 2) help(k);
+    const o = poolFor(k).find(same); G.tries++; if (!G.q.again) send(k, '-'); snd('no'); i.select(); say(o ? `Ei ole ${o.name}` : 'Ei ihan, yritä vielä', 'bad'); if (G.tries >= 2) help(k);
   };
 }
 function answered(ok) {
@@ -336,19 +412,19 @@ function answered(ok) {
   setTimeout(() => G === g && ask(), ok ? 850 : 1500);
 }
 function tapFind(x, y) {
-  if (G.lock) return; const k = G.q.it, [a, b] = wxy(x, y), o = hit(k.isReg ? MAAK : G.q.scope ? REG(G.q.scope).own : KUNNAT, a, b);
+  if (G.lock) return; const k = G.q.it, o = at(k.isReg ? MAAK : G.q.scope ? REG(G.q.scope).own : poolFor(k), x, y);
   if (o === k || targetHit(k, x, y)) { snd('ok'); navigator.vibrate?.(12); flash(k, '#ffffff', 420); say(k.name, 'ok', 900); return answered(!G.tries && !G.told); }
-  if (!o) return; snd('no'); flash(o, '#c02637', 700); G.tries++; if (!G.told) say(`${k.name} ei ole tässä`, 'bad');
+  if (!o) return; snd('no'); flash(o, '#c02637', 700); G.tries++; send(k, o.id); if (!G.told) say(`${k.name} ei ole tässä`, 'bad');
 }
-function reveal() { if (G.lock || G.told) return; G.told = true; const k = G.q.it, g = G; say(`${k.name} on tässä. Napauta sitä.`, '', 2600); const loop = () => { if (G === g && G.told && G.q?.it === k && !G.lock) { flash(k, '#f6a800', 600, 2); setTimeout(loop, 1400); } }; loop(); }
+function reveal() { if (G.lock || G.told) return; G.told = true; const k = G.q.it, g = G; send(k, '?'); say(`${k.name} on tässä. Napauta sitä.`, '', 2600); const loop = () => { if (G === g && G.told && G.q?.it === k && !G.lock) { flash(k, '#f6a800', 600, 2); setTimeout(loop, 1400); } }; loop(); }
 function choose(o, b) {
   if (G.lock) return; const k = G.q.it; if (o === k) { b.classList.add('yes'); snd('ok'); if (G.q.type === 'nimea') flash(k, '#ffffff', 420); return answered(!G.tries); }
-  if (b.classList.contains('no')) return; b.classList.add('no'); G.tries++; snd('no'); navigator.vibrate?.([30, 40, 30]); if (G.tries >= 2) help(k);
+  if (b.classList.contains('no')) return; b.classList.add('no'); G.tries++; send(k, o.id); snd('no'); navigator.vibrate?.([30, 40, 30]); if (G.tries >= 2) help(k);
 }
 
 /* Parit: vaakunat ja nimet */
 function startPairs(list) {
-  const n = list.length, c = Math.ceil(n / 6); G.boards = Array.from({ length: c }, (_, i) => list.slice(Math.round(i * n / c), Math.round((i + 1) * n / c))); show('bar', 'board'); G.err = {}; prompt('Vedä vaakuna nimelle', G.reg ? REG(G.reg).name : SETN[G.set]); board();
+  const n = list.length, c = Math.ceil(n / 6); G.boards = Array.from({ length: c }, (_, i) => list.slice(Math.round(i * n / c), Math.round((i + 1) * n / c))); show('bar', 'board'); G.err = {}; prompt('Vedä vaakuna nimelle', G.reg ? REG(G.reg).name : G.set === 'w' ? 'Koko maailma' : SETN[G.set]); board();
 }
 function board() {
   const B = G.boards.shift(); if (!B) return finish(); G.sel = null; G.open = new Set(B.map(k => k.id)); const bin = $('bin'), C = el('div', 'coats'), N = el('div', 'names'); bin.replaceChildren(C, N); C.style.gridTemplateColumns = `repeat(${[0, 1, 2, 3, 2][B.length] || 3},1fr)`;
@@ -372,7 +448,7 @@ function sel(s) { G.sel = s; document.querySelectorAll('#board .sel').forEach(b 
 function pair(v, n) {
   const cb = document.querySelector(`.ct[data-id="${v.id}"]`), nb = document.querySelector(`.nm[data-id="${n.id}"]`); sel(null);
   if (v === n) { const ok = !G.err[v.id]; mark(v, 'v', ok); cb.classList.add('done'); nb.classList.add('done'); if (!ok) nb.classList.add('miss'); nb.classList.remove('hint'); if (G.help === v) help(null); nb.innerHTML = `<img src="${v.coat}" alt=""><span>${v.name}</span>`; G.open.delete(v.id); G.n++; count(); snd('ok'); navigator.vibrate?.(12); if (!G.open.size) { const g = G; setTimeout(() => G === g && board(), 1100); } return; }
-  G.err[v.id] = (G.err[v.id] || 0) + 1; snd('no'); navigator.vibrate?.([30, 40, 30]); nb.classList.add('shake'); setTimeout(() => nb.classList.remove('shake'), 400); say(`Ei ole ${n.name}`, 'bad', 1100); if (G.err[v.id] >= 2) help(v);
+  G.err[v.id] = (G.err[v.id] || 0) + 1; send(v, n.id); snd('no'); navigator.vibrate?.([30, 40, 30]); nb.classList.add('shake'); setTimeout(() => nb.classList.remove('shake'), 400); say(`Ei ole ${n.name}`, 'bad', 1100); if (G.err[v.id] >= 2) help(v);
 }
 
 /* ---------- Loppu ---------- */
@@ -382,15 +458,16 @@ function finish() {
   const g = G; if (!g) return; if (g.daily) return finishDaily(); const E = $('end'), bad = g.set === 'x' ? Object.keys(g.res).filter(r => !g.res[r]).map(r => I[r.slice(1)]) : g.items.filter(k => g.res[k.id] === false), miss = [...new Set(bad)], ok = g.items.length - bad.length, sec = Math.round((Date.now() - g.t0) / 1000); snd('loppu'); tapFn = null; store.set('kesken', null);
   let rec = ''; if (!g.only && g.set !== 'x') { const key = [g.mode === 'pala' ? 'nimet' : g.mode, g.set, g.reg].join('.') + (conf.borders || g.skill === 'v' && g.mode !== 'vkartta' ? '' : 'x'), o = best[key]; if (!o || ok > o[0] || ok === o[0] && sec < o[1]) { if (o) rec = 'Uusi ennätys! '; best[key] = [ok, sec]; store.set('ennatykset', best); } else rec = `Ennätys ${o[0]}/${g.items.length}, ${time(o[1])}. `; }
   const all = itemsOf(g.set, g.reg).filter(k => g.skill === 'k' || k.coat), full = g.set !== 'x' && known(all, g.skill) === all.length;
-  E.innerHTML = `<h2>${ok}/${g.items.length}</h2><p>${miss.length ? 'Oikein ensiyrityksellä' : 'Kaikki oikein ensiyrityksellä'}. Aika ${time(sec)}. ${rec}${full ? `<b>${g.reg ? REG(g.reg).name : 'Koko Suomi'} hallussa!</b>` : ''}</p>` + (miss.length ? `<p>Näitä kannattaa kerrata:</p><div class="chips">${miss.map(chip).join('')}</div>` : '') + '<div class="acts"></div>';
+  E.innerHTML = `<h2>${ok}/${g.items.length}</h2><p>${miss.length ? 'Oikein ensiyrityksellä' : 'Kaikki oikein ensiyrityksellä'}.<span id="ltime"> Aika ${time(sec)}. ${rec}</span>${full ? ` <b>${g.reg ? REG(g.reg).name : WHOLE(g.set)} hallussa!</b>` : ''}</p><div id="rank">Lasketaan aikaa…</div>` + (miss.length ? `<p>Näitä kannattaa kerrata:</p><div class="chips">${miss.map(chip).join('')}</div>` : '') + '<div class="acts"></div>';
   const A = E.querySelector('.acts'), add = (t, f, c = '') => { const b = el('button', 'btn ' + c, t); b.onclick = f; A.append(b); };
   if (miss.length && g.mode !== 'kertaus') add('Kertaa virheet', () => start(g.mode, miss), 'go wide');
-  else if (g.reg && !g.only) { const kn = m => { const l = itemsOf(g.set, m.code); return known(l, g.skill) / l.length; }, me = REG(g.reg), nx = MAAK.filter(m => m !== me).sort((a, b) => (kn(a) > .8) - (kn(b) > .8) || dist(me, a) - dist(me, b))[0]; add(`Seuraava: ${nx.name}`, () => { conf.area = nx.code; saveConf(); start(g.mode); }, 'go wide'); }
+  else if (g.reg && !g.only) { const kn = m => { const l = itemsOf(g.set, m.code); return known(l, g.skill) / l.length; }, me = REG(g.reg), nx = regsOf(g.set).filter(m => m !== me).sort((a, b) => (kn(a) > .8) - (kn(b) > .8) || (me.world ? kn(a) - kn(b) : dist(me, a) - dist(me, b)))[0]; add(`Seuraava: ${nx.name}`, () => { setArea(g.set, nx.code); saveConf(); start(g.mode); }, 'go wide'); }
   add('Valikko', leave); if (g.mode !== 'kertaus') add('Uudestaan', () => { start(g.mode); });
   show('end'); setPad('end'); if (g.mode !== 'kertaus') { G.hidePool = false; G.shown = new Set(Object.keys(g.res)); G.pool = new Set(itemsOf(g.set, g.reg).map(k => k.id)); gameView({ coats: g.skill === 'v' ? k => G.shown.has(k.id) : null }); fit(scopeBB(g.reg)); }
+  rankBox(g);
 }
 const leave = () => history.state?.peli ? history.back() : goHome(); $('quit').onclick = leave;
-addEventListener('popstate', () => { if ($('areas').open) $('areas').close(); goHome(); });
+addEventListener('popstate', () => { for (const d of ['areas', 'scores']) if ($(d).open) $(d).close(); goHome(); });
 
 /* ---------- Kertaus ja päivän kymmenen ---------- */
 function dueItems() { const d = dayNo(), r = []; for (const s of ['k', 'v']) for (const id in know[s]) { const [b, t] = know[s][id], it = I[id]; if (it && (s === 'k' || it.coat) && (b < 2 && t < d || d - t >= GAP[b] && b)) r.push([b, s, it]); } return r.sort((a, b) => a[0] - b[0]); }
@@ -411,7 +488,7 @@ function endDaily() {
   E.innerHTML = `<h2>${ok}/10</h2><p style="font-size:24px;letter-spacing:2px">${sq}</p><p>Päivän 10 on kaikille sama. Putki: ${daily.streak} ${daily.streak === 1 ? 'päivä' : 'päivää'}. Uudet kysymykset tulevat keskiyöllä.</p><div class="acts"></div>`;
   const A = E.querySelector('.acts'), b = el('button', 'btn go', 'Jaa tulos'), c = el('button', 'btn', 'Valikko'); c.onclick = leave; A.append(b, c);
   b.onclick = async () => { const t = `Kartturi ${day().split('-').reverse().map(Number).join('.')}: ${ok}/10\n${sq}\n${location.href.split(/[?#]/)[0]}`; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); say('Tulos kopioitu', 'ok'); } } catch {} };
-  show('end'); setPad('end'); V = { scope: null, unit: 'm', isReg: true, borders: true, fill: k => mix(TINT[k.tint], .5), label: () => false }; fit(ALLBB);
+  setGeo('fi'); show('end'); setPad('end'); V = { scope: null, unit: 'm', isReg: true, borders: true, fill: k => mix(TINT[k.tint], .5), label: () => false }; fit(ALLBB);
 }
 
 /* ---------- Selaus ---------- */
@@ -433,6 +510,6 @@ let hid = 0; document.addEventListener('visibilitychange', () => { if (document.
 addEventListener('resize', () => { resize(); if (home) { const s = ['home', 'tray', 'dock', 'end', 'browse'].find(i => !$(i).hidden); setPad(s); fit(home.bb, true); } });
 document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault());
 if (history.state?.peli) history.replaceState(null, '');
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') { if (e.key === 'Escape') e.target.blur(); return; } if (e.key === 'Escape' && G && !$('areas').open) leave(); const o = document.querySelectorAll('.opt')[e.key - 1]; if (o && !$('dock').hidden) o.click(); });
+addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') { if (e.key === 'Escape') e.target.blur(); return; } if (e.key === 'Escape' && G && !$('areas').open && !$('scores').open) leave(); const o = document.querySelectorAll('.opt')[e.key - 1]; if (o && !$('dock').hidden) o.click(); });
 window.visualViewport?.addEventListener('resize', () => { const v = visualViewport, k = Math.max(0, innerHeight - v.height - v.offsetTop); for (const i of ['dock', 'browse']) $(i).style.transform = k > 80 ? `translateY(${-k}px)` : ''; if (k > 80 && !$('dock').hidden && G?.q) { pad.b = $('dock').offsetHeight + k + 14; fit(scopeBB(G.q.scope)); home.pb = $('dock').offsetHeight + 14; } });
 resize(); goHome(true); document.fonts?.ready.then(() => { dirty = true; }); requestAnimationFrame(frame);

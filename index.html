@@ -69,18 +69,18 @@ a:focus-visible .tag{outline:4px solid var(--ink);outline-offset:3px}
   <div class="shelf"></div>
   <div class="edge"><div class="row">
     <a class="g" href="molari/" data-g="m" tabindex="-1"><div class="tag"><strong>Molari</strong><span>Seiso maalissa ja pysäytä laukaukset. Yksin, 3D.</span></div></a>
-    <a class="g" href="kartturi/" data-g="k" tabindex="-1"><div class="tag"><strong>Kartturi</strong><span>Opi Suomen kunnat, maakunnat ja vaakunat kartalta.</span></div></a>
+    <a class="g" href="kartturi/" data-g="k" tabindex="-1"><div class="tag"><strong>Kartturi</strong><span>Opi Suomen kunnat, vaakunat ja maailman maat kartalta.</span></div></a>
   </div></div>
 </main>
 <script>
 // Kieli: sama valinta kuin Ruskamaassa, muuten selaimen kieli, viimeisenä englanti
 (() => {
   const T = {
-    en: ["Aarni's games", 'Build a land one tile at a time. ', '2–5 players', ' online, or play solo.', "One of you doesn't know the word. A party game in Finnish; one phone is enough.", 'Play Ruskamaa', 'Play Impostori', 'Stand in goal and stop the shots. Solo, 3D, in Finnish.', 'Play Molari', "Learn Finland's municipalities, regions and coats of arms on the map. In Finnish.", 'Play Kartturi'],
-    es: ['Los juegos de Aarni', 'Construye un país loseta a loseta. ', '2–5 jugadores', ' en línea o en solitario.', 'Uno de vosotros no conoce la palabra. Juego de grupo en finés; basta un móvil.', 'Jugar a Ruskamaa', 'Jugar a Impostori', 'Ponte en la portería y para los tiros. En solitario, 3D, en finés.', 'Jugar a Molari', 'Aprende los municipios, regiones y escudos de Finlandia en el mapa. En finés.', 'Jugar a Kartturi'],
-    fr: ["Les jeux d'Aarni", 'Construis un pays tuile après tuile. ', '2–5 joueurs', ' en ligne ou en solo.', "L'un de vous ne connaît pas le mot. Jeu de groupe en finnois ; un seul téléphone suffit.", 'Jouer à Ruskamaa', 'Jouer à Impostori', 'Garde le but et arrête les tirs. En solo, 3D, en finnois.', 'Jouer à Molari', 'Apprends les communes, régions et blasons de Finlande sur la carte. En finnois.', 'Jouer à Kartturi'],
-    zh: ['Aarni 的游戏', '一块一块地拼出你的土地。', '2–5 人', '联机，也可单人游玩。', '你们当中有一个人不知道那个词。芬兰语聚会游戏，一部手机就够。', '玩 Ruskamaa', '玩 Impostori', '守住球门，挡下射门。单人 3D 游戏，芬兰语。', '玩 Molari', '在地图上学习芬兰的市镇、大区和徽章。芬兰语。', '玩 Kartturi'],
-    hi: ['Aarni के गेम', 'एक-एक टाइल से अपना देश बनाइए। ', '2–5 खिलाड़ी', ' ऑनलाइन, या अकेले खेलिए।', 'आप में से एक को शब्द नहीं पता। फ़िनिश भाषा का पार्टी गेम; एक फ़ोन काफ़ी है।', 'Ruskamaa खेलें', 'Impostori खेलें', 'गोल में खड़े होकर शॉट रोकिए। अकेले, 3D, फ़िनिश भाषा में।', 'Molari खेलें', 'नक्शे पर फ़िनलैंड की नगरपालिकाएँ, क्षेत्र और राजचिह्न सीखिए। फ़िनिश भाषा में।', 'Kartturi खेलें'],
+    en: ["Aarni's games", 'Build a land one tile at a time. ', '2–5 players', ' online, or play solo.', "One of you doesn't know the word. A party game in Finnish; one phone is enough.", 'Play Ruskamaa', 'Play Impostori', 'Stand in goal and stop the shots. Solo, 3D, in Finnish.', 'Play Molari', "Learn Finland's municipalities and the countries of the world on the map. In Finnish.", 'Play Kartturi'],
+    es: ['Los juegos de Aarni', 'Construye un país loseta a loseta. ', '2–5 jugadores', ' en línea o en solitario.', 'Uno de vosotros no conoce la palabra. Juego de grupo en finés; basta un móvil.', 'Jugar a Ruskamaa', 'Jugar a Impostori', 'Ponte en la portería y para los tiros. En solitario, 3D, en finés.', 'Jugar a Molari', 'Aprende los municipios de Finlandia y los países del mundo en el mapa. En finés.', 'Jugar a Kartturi'],
+    fr: ["Les jeux d'Aarni", 'Construis un pays tuile après tuile. ', '2–5 joueurs', ' en ligne ou en solo.', "L'un de vous ne connaît pas le mot. Jeu de groupe en finnois ; un seul téléphone suffit.", 'Jouer à Ruskamaa', 'Jouer à Impostori', 'Garde le but et arrête les tirs. En solo, 3D, en finnois.', 'Jouer à Molari', 'Apprends les communes de Finlande et les pays du monde sur la carte. En finnois.', 'Jouer à Kartturi'],
+    zh: ['Aarni 的游戏', '一块一块地拼出你的土地。', '2–5 人', '联机，也可单人游玩。', '你们当中有一个人不知道那个词。芬兰语聚会游戏，一部手机就够。', '玩 Ruskamaa', '玩 Impostori', '守住球门，挡下射门。单人 3D 游戏，芬兰语。', '玩 Molari', '在地图上学习芬兰的市镇和世界各国。芬兰语。', '玩 Kartturi'],
+    hi: ['Aarni के गेम', 'एक-एक टाइल से अपना देश बनाइए। ', '2–5 खिलाड़ी', ' ऑनलाइन, या अकेले खेलिए।', 'आप में से एक को शब्द नहीं पता। फ़िनिश भाषा का पार्टी गेम; एक फ़ोन काफ़ी है।', 'Ruskamaa खेलें', 'Impostori खेलें', 'गोल में खड़े होकर शॉट रोकिए। अकेले, 3D, फ़िनिश भाषा में।', 'Molari खेलें', 'नक्शे पर फ़िनलैंड की नगरपालिकाएँ और दुनिया के देश सीखिए। फ़िनिश भाषा में।', 'Kartturi खेलें'],
   };
   let l; try { l = JSON.parse(localStorage.getItem('ruskamaa.lang')); } catch {}
   if (l !== 'fi' && !T[l]) l = (navigator.languages || [navigator.language || '']).map(q => q.toLowerCase().split('-')[0]).find(q => q === 'fi' || T[q]) || 'en';

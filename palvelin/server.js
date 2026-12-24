@@ -3,7 +3,7 @@
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), crypto = require('crypto');
 const ENGINE = path.join(__dirname, '../ruskamaa/engine.js');
-const X = require(ENGINE), PUSH = path.join(__dirname, 'push.js'), push = require(PUSH), DAILY = path.join(__dirname, 'paiva.js'), PUZZLE = path.join(__dirname, '../ruskamaa/puzzle.js'), I18N = path.join(__dirname, '../ruskamaa/i18n.js');
+const X = require(ENGINE), PUSH = path.join(__dirname, 'push.js'), push = require(PUSH), DAILY = path.join(__dirname, 'paiva.js'), PUZZLE = path.join(__dirname, '../ruskamaa/puzzle.js'), I18N = path.join(__dirname, '../ruskamaa/i18n.js'), SCORES = path.join(__dirname, 'tulokset.js');
 const PORT = +process.env.PORT || 8080, DATA = path.join(process.env.STATE_DIRECTORY || process.env.DATA || '/tmp', 'ruskamaa.json'), KEYS = path.join(path.dirname(DATA), 'push-avain.json');
 const CONTACT = process.env.CONTACT || 'https://62-83-194-227.sslip.io/';
 const TIMES = [0, 5, 10, 20, 30, 60, 120, 180, 300, 600, 3600, 10800, 43200, 86400, 172800, 259200, 604800, ...(process.env.TEST_TIME ? [+process.env.TEST_TIME] : [])];
@@ -164,12 +164,15 @@ function ipOf(q) { // IPv6-liittymällä on kokonainen /64-verkko osoitteita, jo
 const room = c => rooms.get(String(c || '').toUpperCase()) || fail('Peliä ei löydy. Tarkista koodi.');
 const body = q => new Promise((ok, no) => { let s = ''; q.on('data', c => { s += c; if (s.length > 3000) { no(new Err('Liian iso pyyntö')); q.destroy(); } }); q.on('end', () => { try { const d = JSON.parse(s); d && typeof d === 'object' ? ok(d) : no(new Err('Virheellinen pyyntö')); } catch { no(new Err('Virheellinen pyyntö')); } }); q.on('error', no); });
 
+let kartturi = null; // Kartturin vika ei saa kaataa Ruskamaata
+try { const f = require(SCORES); kartturi = f(path.dirname(DATA), { fail, clean, limit, hash }); kartturi.files = f.files; } catch (e) { console.error('tulostaulu ei auennut:', e.message); }
+
 const srv = http.createServer(async (q, s) => {
   const json = (c, d) => { s.writeHead(c, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); s.end(JSON.stringify(d)); };
   try {
     const u = new URL(q.url, 'http://x'), ip = ipOf(q);
     limit(ip, 'k', 300, MIN); // viisi pelaajaa samassa verkossa yhdistää katkon jälkeen yhteensä noin 120 kertaa minuutissa
-    if (q.method === 'GET' && u.pathname === '/api/tila') { let on = 0; rooms.forEach(r => r.players.forEach(p => p.res && on++)); return json(200, { ok: true, puzzle: daily.ok(), aika: new Date().toISOString().slice(0, 19) + 'Z', huoneita: rooms.size, pelaajia: on, kaynnissa_s: Math.round(process.uptime()), muisti_mb: Math.round(process.memoryUsage().rss / 1048576) }); }
+    if (q.method === 'GET' && u.pathname === '/api/tila') { let on = 0; rooms.forEach(r => r.players.forEach(p => p.res && on++)); return json(200, { ok: true, puzzle: daily.ok(), tulostaulu: !!kartturi, aika: new Date().toISOString().slice(0, 19) + 'Z', huoneita: rooms.size, pelaajia: on, kaynnissa_s: Math.round(process.uptime()), muisti_mb: Math.round(process.memoryUsage().rss / 1048576) }); }
     if (q.method === 'GET' && u.pathname === '/api/ruskamaa/paiva') { const d = u.searchParams.get('d') || ''; return json(200, daily.get(/^\d{4}-\d\d-\d\d$/.test(d) ? d : '')); }
     if (q.method === 'GET' && u.pathname === '/api/ruskamaa/virta') {
       const r = rooms.get(String(u.searchParams.get('k')).toUpperCase()), p = r && bySelf(r, u.searchParams.get('t'));
@@ -181,8 +184,10 @@ const srv = http.createServer(async (q, s) => {
       send(p, 'tila', full(r, p)); castRoom(r); bots(r); return;
     }
     if (q.method === 'GET' && u.pathname === '/api/ruskamaa/avain') return json(200, { avain: keys.pub });
+    if (q.method === 'GET' && u.pathname === '/api/kartturi/tulokset') return json(200, kartturi ? kartturi.list(u.searchParams) : fail('Tulostaulu ei ole käytössä'));
     if (q.method !== 'POST') return json(404, { m: 'Ei löydy' });
     const d = await body(q);
+    if (u.pathname.startsWith('/api/kartturi/')) { const a = u.pathname.slice(14); if (!kartturi) fail('Tulostaulu ei ole käytössä'); return Object.hasOwn(kartturi.act, a) ? json(200, kartturi.act[a](d, ip)) : json(404, { m: 'Ei löydy' }); }
     if (u.pathname === '/api/ruskamaa/omat') { // pelaajan omat kesken olevat pelit alkuvalikkoon
       limit(ip, 'o', 600, 10 * MIN); if (!Array.isArray(d.g)) fail('Virheellinen pyyntö');
       return json(200, { g: d.g.slice(0, 12).map(z => { const r = z && rooms.get(String(z.code)), p = r && bySelf(r, z.token); if (!p) return null; const g = r.game, t = g && !g.over ? r.players[g.S.turn] : null; return { code: r.code, muut: others(r, p), alkanut: !!g, ohi: !!(g && g.over), vuoro: t ? t.name : '', oma: t === p, poistettava: !(g && g.over) && r.players.every(q => q === p || q.bot || q.left), jaa: leftOf(r) }; }) });
@@ -222,9 +227,9 @@ setInterval(() => {
   });
 }, 30e3).unref();
 // Kun GitHubista tulee uusi versio, tallenna ja sammu: systemd käynnistää uuden koodin
-const ver = () => [__filename, ENGINE, PUSH, DAILY, PUZZLE, I18N].map(f => { try { return hash(fs.readFileSync(f)); } catch { return ''; } }).join(); const v0 = ver();
+const ver = () => [__filename, ENGINE, PUSH, DAILY, PUZZLE, I18N, SCORES, ...(kartturi ? kartturi.files.slice(1) : [])].map(f => { try { return hash(fs.readFileSync(f)); } catch { return ''; } }).join(); const v0 = ver();
 setInterval(clock, 150).unref();
 setInterval(() => { const v = ver(); if (v !== v0 && !v.split(',').includes('')) quit(); }, 20e3).unref();
-function quit() { saveNow(); process.exit(0); }
+function quit() { saveNow(); if (kartturi) kartturi.saveNow(); process.exit(0); }
 process.on('SIGTERM', quit); process.on('SIGINT', quit);
 load(); srv.listen(PORT, '127.0.0.1', () => console.log('Pelipalvelin portissa', PORT, '- huoneita', rooms.size));

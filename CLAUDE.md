@@ -24,3 +24,5 @@ Säännöt koskevat aina kaikkea, mikä liittyy palvelimeen: palvelin, etusivu, 
 - Tilojen nimet: Aseta kartalle, Yhdistä vaakunat, Etsi kartalta, Nimeä alue, Vaakuna kartalle, Tunnista vaakuna.
 - Peli ei saa paljastaa vastausta: raahattavana on vain nimi ja nasta, ei alueen muotoa, ja vastauksen ei pidä selvitä poissulkemalla. Väärä arvaus ei näytä oikeaa vastausta eikä kerro, mikä väärä alue on. Vastauksen näkee vain painamalla Näytä.
 - Nosta `?v=N` tiedostossa `kartturi/index.html`, kun pelin tiedostot muuttuvat.
+- Maailma-välilehdellä on vain maat ja tilat Aseta kartalle, Nimeä alue ja Etsi kartalta. Kun `maailma.js` muuttuu, nosta sen `?v=N` tiedostossa `kartturi/peli.js`.
+- Tulostaulu: palvelin arpoo kysymykset ja mittaa ajan. Selain ei saa koskaan lähettää aikaa eikä pisteitä. Jos vastausten väliset viiveet pelissä muuttuvat, tarkista `PACE` tiedostosta `palvelin/tulokset.js`.

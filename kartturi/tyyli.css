@@ -15,8 +15,8 @@ h1,h2{margin:0;font-weight:900;letter-spacing:-.03em;line-height:1}
 #homebar h1{font-size:clamp(44px,13vw,72px)}
 .tools{display:flex;gap:8px;pointer-events:auto}
 .sheet{position:fixed;z-index:4;left:0;right:0;bottom:0;background:var(--paper);border-radius:20px 20px 0 0;padding:14px 14px calc(14px + var(--sb));display:grid;gap:10px;max-height:72svh;overflow:auto;overscroll-behavior:contain}
-.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--soft);border-radius:12px;padding:4px}
-.seg button{min-height:42px;border-radius:9px;font-weight:700}
+.seg{display:grid;grid-template-columns:repeat(4,auto);background:var(--soft);border-radius:12px;padding:4px}
+.seg button{min-height:42px;border-radius:9px;font-weight:700;font-size:clamp(14px,4vw,16px);padding:0 4px}
 .seg [aria-checked=true]{background:var(--ink);color:#fff}
 #area{display:flex;gap:8px;align-items:center}
 #aname{flex:1;min-width:0;min-height:48px;border-radius:12px;background:var(--soft);font-weight:800;font-size:19px;line-height:1.1;padding:6px 10px;text-align:center}
@@ -25,9 +25,9 @@ h1,h2{margin:0;font-weight:900;letter-spacing:-.03em;line-height:1}
 .mode{grid-column:span 3;min-height:46px;border-radius:12px;background:var(--soft);font-weight:700;font-size:16px;line-height:1.12;padding:8px}
 .mode.big{grid-column:span 3;min-height:100px;color:var(--ink);font-weight:900;font-size:21px;letter-spacing:-.01em;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left;padding:12px}
 .mode.big svg,.mode.big img{height:42px;width:auto}
-.mode.a{background:var(--sun)}.mode.b{background:#8ed1c4}
+.mode.full{grid-column:1/-1}.mode.a{background:var(--sun)}.mode.b{background:#8ed1c4}
 #resume{min-height:46px;border-radius:12px;background:var(--ink);color:#fff;font-weight:700;font-size:16px;padding:6px 12px;line-height:1.15}
-#extra{display:flex;gap:8px}
+#extra{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}#extra:has(:nth-child(3):last-child){grid-template-columns:repeat(3,1fr)}
 #extra button{flex:1;min-height:46px;border-radius:12px;box-shadow:inset 0 0 0 2px var(--line);font-weight:700;font-size:16px;line-height:1.1;padding:4px 6px}
 #bar{position:fixed;z-index:5;top:calc(8px + var(--st));left:8px;right:8px;background:var(--paper);border-radius:16px;min-height:60px;padding:8px;display:flex;align-items:center;gap:10px;overflow:hidden}
 #prompt{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
@@ -92,6 +92,16 @@ h1,h2{margin:0;font-weight:900;letter-spacing:-.03em;line-height:1}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .btn{min-height:52px;border-radius:12px;background:var(--soft);font-weight:800;font-size:17px;line-height:1.1;padding:6px 10px}
 .btn.go{background:var(--ink);color:#fff}.btn.wide{grid-column:1/-1}
+#rank p{margin-bottom:8px}#rank:empty{display:none}
+/* Tulostaulu */
+#scores{padding:16px;height:min(80svh,680px)}#scores[open]{display:flex;flex-direction:column;gap:12px}
+.top{display:flex;justify-content:space-between;align-items:center}.top h2{font-size:32px}
+select{flex:1;min-width:0;height:48px;font:inherit;font-weight:700;font-size:16px;color:var(--ink);background:var(--soft);border:0;border-radius:12px;padding:0 10px}
+#scores ol{list-style:none;margin:0;padding:0;overflow:auto;flex:1}
+#scores li{display:grid;grid-template-columns:32px 1fr auto auto;gap:10px;align-items:center;min-height:44px;padding:4px 10px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+#scores li span{font-weight:700;overflow-wrap:anywhere}#scores li small{color:var(--mute);font-size:15px}
+#scores li.oma{background:#fff3c8}#scores li.tyhja{display:block;padding:24px 10px;color:var(--mute);text-align:center;border:0}
+.note{margin:0;font-size:15px;color:var(--mute)}
 /* Selaus */
 .info{display:flex;gap:14px;align-items:center;min-height:96px}
 .info img{height:92px;flex:none;max-width:84px;object-fit:contain}
@@ -102,11 +112,11 @@ input[type=search],input[type=text]{flex:1;min-width:0;font:inherit;font-size:17
 /* Maakuntalista */
 dialog{border:0;padding:0;color:inherit;background:var(--paper);border-radius:18px;width:min(460px,calc(100vw - 20px));max-height:min(86svh,820px);overflow:auto}
 dialog::backdrop{background:#17324a99}
-dialog button{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;width:100%;min-height:50px;padding:5px 16px;text-align:left;font-weight:700;border-bottom:1px solid var(--line)}
-dialog button img{height:36px;justify-self:center}
-dialog button[aria-current=true]{background:#fff3c8}
-dialog small{color:var(--mute);font-size:14px;line-height:1.35;display:grid;grid-template-columns:auto 62px;gap:2px 8px;align-items:center}
-dialog u{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--ok) var(--p),var(--line) 0)}
+#areas button{display:grid;grid-template-columns:34px 1fr auto;gap:12px;align-items:center;width:100%;min-height:50px;padding:5px 16px;text-align:left;font-weight:700;border-bottom:1px solid var(--line)}
+#areas button img{height:36px;justify-self:center}
+#areas button[aria-current=true]{background:#fff3c8}
+#areas small{color:var(--mute);font-size:14px;line-height:1.35;display:grid;grid-template-columns:auto 62px;gap:2px 8px;align-items:center}
+#areas u{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--ok) var(--p),var(--line) 0)}
 @media (min-width:820px){
  .sheet{left:auto;right:16px;bottom:16px;width:400px;border-radius:20px;max-height:calc(100svh - 32px);padding:18px}
  #home{top:50%;bottom:auto;transform:translateY(-50%)}
@@ -123,3 +133,4 @@ dialog u{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--ok)
 @media (max-height:700px) and (max-width:819px){.mode.big{min-height:84px;font-size:19px}.mode.big svg,.mode.big img{height:28px}.mode{min-height:44px}#homebar h1{font-size:40px}.sheet{gap:8px;padding-top:10px}.nm{min-height:52px;font-size:17px}.nm img{height:40px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-height:500px) and (orientation:landscape){#bin{grid-template-rows:1fr;grid-template-columns:1.2fr 1fr;max-width:none}.names{grid-template-columns:1fr 1fr;align-content:center}#board{padding-top:78px}.ct{padding:6px}}
+#bar,#zoom .ic,.tools .ic{box-shadow:0 1px 8px #17324a40}
