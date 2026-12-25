@@ -1,0 +1,40 @@
+[Unit]
+Description=CS2 Coach, sivusto
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+[Service]
+User=cs2coach
+Group=cs2coach
+SupplementaryGroups=cs2jono
+EnvironmentFile=/etc/cs2coach/ymparisto
+Environment=CS2_DATA=/var/lib/cs2coach CS2_JONO=/var/lib/cs2-jono MUISTIPELIT=10 EI_LUKIJAA=1 PYTHONDONTWRITEBYTECODE=1 MALLOC_ARENA_MAX=2 OPENBLAS_NUM_THREADS=1
+ExecStart=/opt/cs2coach/venv/bin/python -W ignore /opt/cs2coach/app/palvelu.py
+Restart=always
+RestartSec=2
+UMask=0027
+# Pelit jatkavat, vaikka tässä olisi vika: oma muistiraja
+MemoryHigh=450M
+MemoryMax=600M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/cs2coach /var/lib/cs2-jono
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+[Install]
+WantedBy=multi-user.target

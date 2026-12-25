@@ -1,0 +1,44 @@
+[Unit]
+Description=CS2 Coach, demojen lukija
+After=cs2coach.service
+StartLimitIntervalSec=0
+[Service]
+User=cs2lukija
+Group=cs2jono
+Environment=CS2_JONO=/var/lib/cs2-jono PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 HOME=/tmp
+ExecStart=/opt/cs2coach/venv/bin/python -W ignore /opt/cs2coach/app/lukija.py
+Restart=always
+RestartSec=5
+UMask=0007
+# Yksi demo vie noin 1,2 Gt. Jos muisti loppuu, vain se demo kaatuu
+MemoryMax=1400M
+MemorySwapMax=2500M
+OOMPolicy=continue
+Nice=10
+CPUWeight=30
+IOWeight=30
+NoNewPrivileges=yes
+# Ei verkkoa eikä pääsyä käyttäjien tietoihin tai avaimeen
+PrivateNetwork=yes
+InaccessiblePaths=/var/lib/cs2coach /etc/cs2coach
+ProtectSystem=strict
+ReadWritePaths=/var/lib/cs2-jono
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+[Install]
+WantedBy=multi-user.target

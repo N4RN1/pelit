@@ -1,0 +1,15 @@
+@NIMI@ {
+	encode gzip
+	request_body {
+		max_size 460MB
+	}
+	header Strict-Transport-Security max-age=15552000
+	header -Server
+	handle /avain.txt {
+		root * /opt/cs2coach/julkinen
+		file_server
+	}
+	handle {
+		reverse_proxy 127.0.0.1:8730
+	}
+}

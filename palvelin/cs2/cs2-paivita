@@ -1,0 +1,39 @@
+#!/bin/bash
+# Hakee uuden version yksityisestä GitHub-reposta (vain lukuoikeus) ja ottaa sen käyttöön. Jos uusi ei toimi, vanha palaa kirjastoineen.
+# cs2-paivita          hae ja ota käyttöön, jos on uutta
+# cs2-paivita --pakko  ota käyttöön, vaikka mikään ei olisi muuttunut
+# Repon koodia ei ajeta koskaan rootina: kirjastot asentaa tunnus cs2rakenna, ja uusi versio kokeillaan lukijan tunnuksella.
+set -u
+K=/opt/cs2coach; R=$K/repo; export GIT_SSH_COMMAND="ssh -i $K/avain/id -o ConnectTimeout=20 -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$K/avain/github" GIT_TERMINAL_PROMPT=0
+exec 9>/run/cs2-paivita.lock; flock -n 9 || exit 0
+timeout 120 git -C "$R" fetch -q --depth 1 origin main || { echo "haku ei onnistunut"; exit 1; }
+U=$(git -C "$R" rev-parse FETCH_HEAD); V=$(cat "$K/kaytossa" 2>/dev/null || true)
+[ "$U" = "$V" ] && [ "${1:-}" != --pakko ] && exit 0
+[ "$U" = "$(cat "$K/huono" 2>/dev/null)" ] && [ "${1:-}" != --pakko ] && exit 0
+hylkaa() { echo "$1"; echo "$U" > "$K/huono"; rm -rf "$K/uusi"; exit 1; }
+git -C "$R" reset -q --hard FETCH_HEAD && git -C "$R" clean -qfdx
+S=$R/palvelin; for f in palvelu.py lukija.py palvelin.py moottori.py sivu.html versio.txt asennus/riippuvuudet.txt; do [ -s "$S/$f" ] || hylkaa "puuttuu: $f"; done
+rm -rf "$K/uusi"; mkdir -m 755 "$K/uusi"; cp -r "$S"/*.py "$S"/sivu.html "$S"/versio.txt "$S"/lisaosa "$K/uusi/"; chown -R root:root "$K/uusi"; chmod -R u=rwX,go=rX "$K/uusi"
+# jokaisella kirjastolistalla on oma kansionsa, joten vanha versio löytää aina omansa
+E=$K/venvit/$(sha256sum < "$S/asennus/riippuvuudet.txt" | cut -c1-12)
+if [ ! -f "$E/valmis" ]; then
+  rm -rf "$E"; install -m 644 "$S/asennus/riippuvuudet.txt" "$K/venvit/lista.txt"
+  (cd / && runuser -u cs2rakenna -- env HOME=/tmp timeout 900 bash -c "umask 022; python3 -m venv '$E' && '$E/bin/pip' install -q --no-cache-dir --disable-pip-version-check --only-binary=:all: -r '$K/venvit/lista.txt' && touch '$E/valmis'") || { rm -rf "$E"; echo "kirjastot eivät asentuneet, yritän myöhemmin uudelleen"; exit 1; }
+fi
+(cd "$K/uusi" && runuser -u cs2lukija -- env HOME=/tmp PYTHONDONTWRITEBYTECODE=1 timeout 120 "$E/bin/python" -W ignore -c "import ast; [ast.parse(open(f, encoding='utf-8').read()) for f in ('palvelu.py', 'palvelin.py', 'lukija.py')]; import demoparser2, polars, pandas, zstandard, analyysi, kehitys, moottori, valmennus, faceit, nakyma; assert moottori.tekstit()") || hylkaa "uusi versio ei käynnisty tällä koneella"
+for _ in $(seq 60); do [ -z "$(ls -A /var/lib/cs2-jono/luku 2>/dev/null)" ] && break; sleep 2; done  # kesken oleva demo ensin loppuun
+VE=$(readlink "$K/venv" 2>/dev/null || true)
+rm -rf "$K/vanha"; [ -d "$K/app" ] && mv "$K/app" "$K/vanha"; mv "$K/uusi" "$K/app"; ln -sfn "$E" "$K/venv"
+systemctl restart cs2coach cs2-lukija 9>&-
+terve() {
+  for _ in $(seq 40); do curl -fsS -m 3 http://127.0.0.1:8730/terve >/dev/null 2>&1 && break; sleep 1; done
+  sleep 6; curl -fsS -m 5 http://127.0.0.1:8730/terve >/dev/null 2>&1 && systemctl is-active -q cs2coach && systemctl is-active -q cs2-lukija
+}
+if terve; then
+  echo "$U" > "$K/kaytossa"; rm -f "$K/huono"; echo "käytössä versio $(cat "$K/app/versio.txt")"
+  for d in "$K"/venvit/*/; do d=${d%/}; [ "$d" = "$E" ] || [ "$d" = "$VE" ] || rm -rf "$d"; done
+  exit 0
+fi
+echo "uusi versio ei vastaa"; echo "$U" > "$K/huono"
+if [ -d "$K/vanha" ]; then rm -rf "$K/app"; mv "$K/vanha" "$K/app"; [ -n "$VE" ] && ln -sfn "$VE" "$K/venv"; systemctl restart cs2coach cs2-lukija 9>&-; echo "vanha palautettu"; fi
+exit 1

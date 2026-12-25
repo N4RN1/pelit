@@ -1,0 +1,6 @@
+[Unit]
+Description=CS2 Coach, uuden version haku
+[Service]
+Type=oneshot
+TimeoutStartSec=20min
+ExecStart=/usr/local/sbin/cs2-paivita
