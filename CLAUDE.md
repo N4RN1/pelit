@@ -1,6 +1,6 @@
 # Aarnin pelit – ohjeet Claudelle
 
-Säännöt koskevat aina kaikkea, mikä liittyy palvelimeen: palvelin, etusivu, kaikki nykyiset pelit (Impostori, Ruskamaa, Molari, Kartturi) ja kaikki uudet.
+Säännöt koskevat aina kaikkea, mikä liittyy palvelimeen: palvelin, etusivu, kaikki nykyiset pelit (Impostori, Ruskamaa, Kartturi) ja kaikki uudet.
 
 ## Aliagentit
 - Sonnet-aliagentteja saa käyttää kysymättä, enintään kolmea.
