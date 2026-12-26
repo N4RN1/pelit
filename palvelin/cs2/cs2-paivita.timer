@@ -1,5 +1,5 @@
 [Unit]
-Description=CS2 Coach, uuden version haku viiden minuutin välein
+Description=Fragprint, uuden version haku viiden minuutin välein
 [Timer]
 OnBootSec=3min
 OnUnitInactiveSec=5min

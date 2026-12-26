@@ -1,5 +1,5 @@
 [Unit]
-Description=CS2 Coach, demojen lukija
+Description=Fragprint, demojen lukija
 After=cs2coach.service
 StartLimitIntervalSec=0
 [Service]

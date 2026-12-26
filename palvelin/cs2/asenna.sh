@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fragprintin (ent. CS2 Coach) asennus Debian 13 -palvelimelle. Aja kerran rootina. Voi ajaa uudelleen turvallisesti: tietoihin ei kosketa.
+# Fragprintin asennus Debian 13 -palvelimelle. Aja kerran rootina. Voi ajaa uudelleen turvallisesti: tietoihin ei kosketa.
 # Koodi tulee yksityisestä GitHub-reposta. Palvelin tekee itselleen avaimen, jolla repoa voi vain lukea.
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Aja rootina"; exit 1; }

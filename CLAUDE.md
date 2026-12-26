@@ -27,6 +27,6 @@ Säännöt koskevat aina kaikkea, mikä liittyy palvelimeen: palvelin, etusivu, 
 - Maailma-välilehdellä on vain maat ja tilat Aseta kartalle, Nimeä alue ja Etsi kartalta. Kun `maailma.js` muuttuu, nosta sen `?v=N` tiedostossa `kartturi/peli.js`.
 - Tulostaulu: palvelin arpoo kysymykset ja mittaa ajan. Selain ei saa koskaan lähettää aikaa eikä pisteitä. Jos vastausten väliset viiveet pelissä muuttuvat, tarkista `PACE` tiedostosta `palvelin/tulokset.js`.
 
-## CS2 Coach
+## Fragprint (repo `cs2-coach`)
 - Koodi on yksityisessä repossa `cs2-coach`. Tässä repossa on vain sen asennus (`palvelin/cs2.sh` ja `palvelin/cs2/`), eikä salaisuuksia.
 - Palvelin hakee uuden version itse viiden minuutin välein ja palauttaa vanhan, jos uusi ei toimi. Asennusta ei tarvitse ajaa uudelleen, paitsi jos `palvelin/cs2/` muuttuu.

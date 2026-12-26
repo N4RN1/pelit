@@ -1,5 +1,5 @@
 [Unit]
-Description=CS2 Coach, uuden version haku
+Description=Fragprint, uuden version haku
 [Service]
 Type=oneshot
 TimeoutStartSec=20min
