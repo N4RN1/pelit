@@ -1,11 +1,16 @@
 #!/bin/bash
-# CS2 Coachin asennus Debian 13 -palvelimelle. Aja kerran rootina. Voi ajaa uudelleen turvallisesti: tietoihin ei kosketa.
+# Fragprintin (ent. CS2 Coach) asennus Debian 13 -palvelimelle. Aja kerran rootina. Voi ajaa uudelleen turvallisesti: tietoihin ei kosketa.
 # Koodi tulee yksityisestä GitHub-reposta. Palvelin tekee itselleen avaimen, jolla repoa voi vain lukea.
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Aja rootina"; exit 1; }
 T="$(cd "$(dirname "$0")" && pwd)"
-REPO=${REPO:-N4RN1/cs2-coach}; NIMI=${NIMI:-cs2.62-83-194-227.sslip.io}; YLLAPITAJA=${YLLAPITAJA:-76561199470486302}
+REPO=${REPO:-N4RN1/cs2-coach}; NIMI=${NIMI:-fragprint.org}; VANHA=${VANHA:-cs2.62-83-194-227.sslip.io}; IP=${IP:-62.83.194.227}; YLLAPITAJA=${YLLAPITAJA:-76561199470486302}
 K=/opt/cs2coach; C=/etc/caddy/Caddyfile; export DEBIAN_FRONTEND=noninteractive
+# Varmenteen saa vasta, kun nimi osoittaa tänne. Tarkistetaan ennen kuin mihinkään kosketaan: vanha osoite toimii siihen asti
+N4=$(getent ahostsv4 "$NIMI" | awk '{print $1}' | sort -u | xargs || true); N6=$(getent ahostsv6 "$NIMI" | awk '$1 !~ /^::ffff:/{print $1}' | sort -u | xargs || true)
+if [ "$N4" != "$IP" ] || [ -n "$N6" ]; then
+  echo "$NIMI ei osoita vielä tänne. Nyt: ${N4:-ei mitään} $N6"; echo "Pitää olla vain: $IP. Mitään ei muutettu. Odota hetki ja aja uudelleen."; exit 1
+fi
 echo "1/6 ohjelmat"; apt-get -q update >/dev/null; apt-get -qy install --no-install-recommends python3-venv git openssh-client curl >/dev/null
 echo "2/6 tunnukset ja kansiot"
 getent group cs2jono >/dev/null || groupadd -r cs2jono
@@ -27,7 +32,7 @@ systemctl daemon-reload; systemctl -q enable cs2coach cs2-lukija
 echo "5/6 osoite https://$NIMI"
 caddy validate --adapter caddyfile --config "$C" >$K/caddy.log 2>&1 || { tail -n 3 $K/caddy.log; echo "VIRHE: Caddyn nykyinen asetus on jo rikki. En koske siihen."; exit 1; }
 B=$(mktemp -d); cp -a "$C" "$B/Caddyfile"; [ -f /etc/caddy/cs2.caddy ] && cp -a /etc/caddy/cs2.caddy "$B/"
-sed "s/@NIMI@/$NIMI/" "$T/cs2.caddy" > /etc/caddy/cs2.caddy; chmod 644 /etc/caddy/cs2.caddy
+sed "s/@NIMI@/$NIMI/g; s/@VANHA@/$VANHA/g" "$T/cs2.caddy" > /etc/caddy/cs2.caddy; chmod 644 /etc/caddy/cs2.caddy
 grep -q '^import /etc/caddy/cs2.caddy' "$C" || printf '\nimport /etc/caddy/cs2.caddy\n' >> "$C"
 if ! caddy validate --adapter caddyfile --config "$C" >$K/caddy.log 2>&1; then
   tail -n 3 $K/caddy.log; cp -a "$B/Caddyfile" "$C"; if [ -f "$B/cs2.caddy" ]; then cp -a "$B/cs2.caddy" /etc/caddy/; else rm -f /etc/caddy/cs2.caddy; fi
@@ -51,4 +56,5 @@ fi
 rm -f $K/julkinen/avain.txt
 /usr/local/sbin/cs2-paivita --pakko
 systemctl -q enable --now cs2-paivita.timer
+curl -fsS -m 20 --retry 12 --retry-delay 5 --retry-all-errors "https://$NIMI/terve" >/dev/null 2>&1 || { echo; echo "Palvelu on käynnissä, mutta https://$NIMI ei vastaa vielä. Kokeile selaimella 5 minuutin päästä."; exit 1; }
 echo; echo "VALMIS: https://$NIMI"; free -m | awk 'NR==2{print "muistia vapaana " $7 " Mt"} NR==3{print "sivutus " $2 " Mt"}'

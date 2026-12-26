@@ -13,3 +13,18 @@
 		reverse_proxy 127.0.0.1:8730
 	}
 }
+www.@NIMI@ {
+	redir https://@NIMI@{uri} temporary
+}
+# Vanha osoite vie uuteen. Selaimen vanha lisäosa lähettää yhä tänne, joten se palvellaan täältä
+@VANHA@ {
+	header -Server
+	handle /lisaosa/* {
+		reverse_proxy 127.0.0.1:8730 {
+			header_up Host @NIMI@
+		}
+	}
+	handle {
+		redir https://@NIMI@{uri} temporary
+	}
+}
