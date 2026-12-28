@@ -19,24 +19,46 @@ jobs:
     steps:
       - name: Hae tilatiedot
         run: |
-          OSOITE=https://62-83-194-227.sslip.io
-          hae() { # polku -> tiedosto r, muuttuja koodi (000 = ei yhteyttä)
-            koodi=$(curl -sS --max-time 20 -o r -w '%{http_code}' "$OSOITE$1" 2>virhe) || true
+          PELIT=https://62-83-194-227.sslip.io
+          FRAGPRINT=https://fragprint.org
+          # GitHub näyttää enintään 10 huomautusta vaihetta kohden
+          SIVUT='/tila.json /api/tila / /impostori/ /ruskamaa/ /kartturi/ fragprint/terve fragprint/'
+          hae() { # sivu, numero -> tiedostot r$2, virhe$2, koodi$2 ja aika$2 (koodi 000 = ei yhteyttä)
+            case "$1" in
+              fragprint/*) url=$FRAGPRINT${1#fragprint} ;;
+              *) url=$PELIT$1 ;;
+            esac
+            : > "r$2"
+            curl -sS --max-time 20 -o "r$2" -w '%{http_code}' "$url" > "koodi$2" 2> "virhe$2" || true
+            date -u +%FT%TZ > "aika$2"
+          }
+          kunnossa() { # sivu, numero
+            [ "$(cat "koodi$2")" = 200 ] || return 1
+            [ "$1" != /api/tila ] || grep -Eq '"puzzle": *true' "r$2"
           }
           kirjaa() { # otsikko, teksti: yhdelle riville, erikoismerkit suojattuina
             t=$(printf '%s' "$2" | tr '\r\n' '  ' | head -c 1500 | sed 's/%/%25/g')
             echo "::notice title=$1::$t"
           }
-          for p in /tila.json /api/tila /impostori/ /ruskamaa/; do
-            : > r; : > virhe
-            hae "$p"
-            if [ "$koodi" != 200 ] || { [ "$p" = /api/tila ] && ! grep -Eq '"puzzle": *true' r; }; then
-              sleep 100; : > r; : > virhe
-              hae "$p"
-            fi
+          n=0; uudestaan=
+          for p in $SIVUT; do
+            n=$((n+1)); hae "$p" $n
+            kunnossa "$p" $n || uudestaan="$uudestaan $n"
+          done
+          # Yksi yhteinen odotus, jotta ajo ehtii loppuun, vaikka mikään ei vastaisi
+          if [ -n "$uudestaan" ]; then
+            sleep 100; n=0
+            for p in $SIVUT; do
+              n=$((n+1))
+              case "$uudestaan " in *" $n "*) hae "$p" $n ;; esac
+            done
+          fi
+          n=0
+          for p in $SIVUT; do
+            n=$((n+1))
             case "$p" in
-              */) sisalto=$(grep -oiE '<title>[^<]*' r | head -n 1 || true) ;;
-              *) sisalto=$(cat r) ;;
+              */) sisalto=$(grep -oiE '<title>[^<]*' "r$n" | head -n 1 || true) ;;
+              *) sisalto=$(cat "r$n") ;;
             esac
-            kirjaa "$p" "HTTP $koodi | haettu $(date -u +%FT%TZ) | $(cat virhe) | $sisalto"
+            kirjaa "$p" "HTTP $(cat "koodi$n") | haettu $(cat "aika$n") | $(cat "virhe$n") | $sisalto"
           done
