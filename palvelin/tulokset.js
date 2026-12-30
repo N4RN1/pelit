@@ -42,14 +42,15 @@ module.exports = (dir, { fail, clean, limit, hash }) => {
       return result(r);
     },
     tallenna(d, ip) {
-      limit(ip, 'kt', 40, 600e3); const r = runs.get(String(d.r)) || fail('Kierros on vanhentunut'); if (!r.end || r.used) fail('Tätä kierrosta ei voi tallentaa'); if (!human(r)) fail('Aikaa ei hyväksytty tulostaululle');
+      limit(ip, 'kt', 40, 600e3); const r = runs.get(String(d.r)) || fail('Kierros on vanhentunut'); if (r.saved && r.saved.o === hash(String(d.o))) return { ...r.saved.a, lista: view(r.key) }; if (!r.end || r.used) fail('Tätä kierrosta ei voi tallentaa'); if (!human(r)) fail('Aikaa ei hyväksytty tulostaululle');
       const n = clean(d.name) || fail('Kirjoita nimesi'); if (n.length < 2) fail('Nimi on liian lyhyt'); if (BAD.test(low(n).replace(/[^a-zåäö]/g, ''))) fail('Valitse toinen nimi');
       if (typeof d.o !== 'string' || d.o.length < 16 || d.o.length > 60) fail('Virheellinen pyyntö'); const o = hash(d.o); // laitteen tunniste: sama nimi pysyy samalla laitteella ilman kirjautumista
       if (all_().some(q => low(q.n) === low(n) && q.o !== o)) fail('Nimi on jo käytössä. Valitse toinen.');
-      const ms = score(r), B = boards[r.key] = boards[r.key] || [], old = B.find(q => q.o === o); r.used = true; runs.delete(String(d.r));
-      if (old && old.ms <= ms) { old.n = n; save(); return { sija: B.indexOf(old) + 1, vanha: old.ms, lista: view(r.key) }; }
-      if (old) B.splice(B.indexOf(old), 1); const e = { n, o, ms, e: r.err + r.show, t: new Date().toISOString().slice(0, 10) }; let i = B.findIndex(q => q.ms > ms); if (i < 0) i = B.length; B.splice(i, 0, e); B.length = Math.min(B.length, TOP); save();
-      return { sija: i < TOP ? i + 1 : 0, lista: view(r.key) };
+      const ms = score(r), B = boards[r.key] = boards[r.key] || [], old = B.find(q => q.o === o); r.used = true;
+      const done = a => { r.saved = { o, a }; save(); return { ...a, lista: view(r.key) }; }; // jos vastaus ei mennyt perille, uusi yritys saa saman tuloksen
+      if (old && old.ms <= ms) { old.n = n; return done({ sija: B.indexOf(old) + 1, vanha: old.ms }); }
+      if (old) B.splice(B.indexOf(old), 1); const e = { n, o, ms, e: r.err + r.show, t: new Date().toISOString().slice(0, 10) }; let i = B.findIndex(q => q.ms > ms); if (i < 0) i = B.length; B.splice(i, 0, e); B.length = Math.min(B.length, TOP);
+      return done({ sija: i < TOP ? i + 1 : 0 });
     },
   };
   function result(r) { if (!r.end) return { ok: 1 }; if (!human(r)) return { ok: 1, hylatty: 1 }; const ms = score(r); return { ok: 1, ms, err: r.err, show: r.show, sija: place(r.key, ms), top: TOP }; }

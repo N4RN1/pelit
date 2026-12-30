@@ -4,14 +4,15 @@ const $ = i => document.getElementById(i), TAU = Math.PI * 2, clamp = (v, a, b) 
 const el = (t, c, h) => { const e = document.createElement(t); if (c) e.className = c; if (h !== undefined) e.innerHTML = h; return e; };
 const shuffle = (a, r = Math.random) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const map = $('map'), cx = map.getContext('2d'), over = $('over'), ox = over.getContext('2d');
-const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, wide = () => innerWidth >= 820;
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, wide = () => matchMedia('(min-width:820px),(max-height:500px) and (orientation:landscape)').matches; // sama ehto kuin tyyli.css:ssä
 
 /* ---------- Tallennus ---------- */
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('kartturi.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('kartturi.' + k, JSON.stringify(v)); } catch {} } };
 const know = store.get('osaaminen', { k: {}, v: {} }), best = store.get('ennatykset', {}), daily = store.get('paiva', { last: '', streak: 0, res: null });
 const conf = Object.assign({ set: 'm', area: 17, snd: true, type: false, borders: true, warea: 'w1', name: '' }, store.get('asetukset', {}));
 const saveConf = () => store.set('asetukset', conf);
-const day = (o = 0) => new Date(Date.now() + o * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Helsinki' });
+const addDays = (d, o) => new Date(Date.parse(d) + o * 864e5).toISOString().slice(0, 10); // päivämäärästä laskien, koska kellojen siirtopäivä ei ole 24 tuntia
+const day = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Helsinki' });
 const dayNo = () => Math.floor(Date.parse(day()) / 864e5), GAP = [0, 1, 2, 5, 12, 30];
 const level = (skill, id) => know[skill][id]?.[0] ?? 0;
 function learn(skill, id, ok) { // Leitner-laatikot: oikein siirtää eteenpäin, väärin taaksepäin
@@ -195,14 +196,16 @@ const near = (it, pool, n) => pool.filter(k => k !== it).sort((a, b) => dist(it,
 const poolFor = it => it.world ? MAAT : it.isReg ? MAAK : KUNNAT;
 const known = (list, s = 'k') => list.filter(k => level(s, k.id) >= 2).length;
 const show = (...ids) => { for (const i of ['homebar', 'home', 'bar', 'zoom', 'tray', 'dock', 'board', 'end', 'browse']) $(i).hidden = !ids.includes(i); };
+let kb = 0; // puhelimen näppäimistön korkeus
 function setPad(sheet) { // kartta sovitetaan paneelien väliin
-  const s = sheet && $(sheet), h = s ? s.offsetHeight : 0;
-  if (wide()) pad = { t: $('bar').hidden ? 24 : 92, b: 24, l: $('bar').hidden ? 24 : 24, r: s ? s.offsetWidth + 40 : 24 };
+  const s = sheet && $(sheet), k = sheet === 'dock' ? kb : 0, h = (s ? s.offsetHeight : 0) + k;
+  if (wide()) pad = { t: $('bar').hidden ? 24 : 92, b: 24 + k, l: $('bar').hidden ? 24 : 24, r: s ? s.offsetWidth + 40 : 24 };
   else pad = { t: (sheet === 'home' ? 68 : $('bar').hidden ? 24 : 84), b: h + 14, l: 14, r: 14 };
 }
 
 /* ---------- Valikko ---------- */
 let G = null; // käynnissä oleva kierros
+let nav = 0, starting = false, homeDay = ''; const move = () => { starting = false; return ++nav; }; // latauksen tai haun odotus raukeaa, jos pelaaja ehtii siirtyä muualle
 const MODES = [
   ['pala', 'Aseta kartalle', '<svg viewBox="0 0 34 42"><path d="M17 40C9 28 4 22 4 15a13 13 0 0 1 26 0c0 7-5 13-13 25z" fill="#c02637" stroke="#17324a" stroke-width="2.500" stroke-linejoin="round"/><circle cx="17" cy="15" r="5" fill="#fff"/></svg>', 'big a'],
   ['parit', 'Yhdistä vaakunat', '', 'big b'],
@@ -210,7 +213,7 @@ const MODES = [
 ];
 const WMODES = [MODES[0], ['nimea', 'Nimeä alue', '<svg viewBox="0 0 46 42"><path d="M4 12l14-7 13 5 11-3-2 20-12 10-14-5-9 2z" fill="#fff" stroke="#17324a" stroke-width="2.500" stroke-linejoin="round"/><path d="M18 18a5 5 0 1 1 7 5c-2 1-2 2-2 4M23 31v.5" fill="none" stroke="#17324a" stroke-width="3" stroke-linecap="round"/></svg>', 'big b'], ['etsi', 'Etsi kartalta', '', 'full']];
 function goHome(now) {
-  if (conf.set === 'w' && !MAAT.length) return loadWorld().then(() => goHome(now), () => { conf.set = 'm'; goHome(now); say('Maailmankartta ei latautunut', 'bad'); });
+  const my = move(); if (conf.set === 'w' && !MAAT.length) return loadWorld().then(() => my === nav && goHome(now), () => { if (my !== nav) return; conf.set = 'm'; goHome(now); say('Maailmankartta ei latautunut', 'bad'); });
   stash(); G = null; $('say').className = ''; drag = null; tapFn = homeTap; document.title = 'Kartturi'; if (!REG(conf.area)) conf.area = conf.set === 'm' ? 17 : 0; saveConf();
   const set = conf.set, reg = areaOf(set), list = itemsOf(set, reg), R = reg && REG(reg), W_ = set === 'w'; setGeo(W_ ? reg || 'w0' : 'fi');
   document.querySelectorAll('#sets button').forEach(b => b.setAttribute('aria-checked', b.dataset.s === set));
@@ -219,9 +222,9 @@ function goHome(now) {
   $('modes').innerHTML = ''; const ex = list.find(k => k.coat && k.pop > 5000) || list.find(k => k.coat);
   for (const [m, t, ic, c] of W_ ? WMODES : MODES) { const b = el('button', 'mode ' + c, (m === 'parit' && ex ? `<img src="${ex.coat}" alt="">` : ic) + `<span>${t}</span>`); b.onclick = () => start(m); $('modes').append(b); }
   const old = store.get('kesken', null); $('resume').hidden = !old; if (old) { $('resume').innerHTML = `Jatka: ${MODES.find(m => m[0] === old.mode)[1]}, ${old.reg ? REG(old.reg).name : old.set === 'w' ? 'koko maailma' : SETN[old.set].toLowerCase()} <b>${Object.keys(old.res).length}/${old.items.length}</b>`; $('resume').onclick = () => resume(old); }
-  const due = dueItems(), done = daily.last === day(); $('extra').innerHTML = '';
+  homeDay = day(); const due = dueItems(), done = daily.last === homeDay; $('extra').innerHTML = '';
   const add = (t, f) => { const b = el('button', '', t); b.onclick = f; $('extra').append(b); };
-  add(done ? `Päivän 10: ${daily.res.filter(Boolean).length}/10` : 'Päivän 10' + (daily.streak && daily.last === day(-1) ? `, putki ${daily.streak}` : ''), () => done ? endDaily() : startDaily());
+  add(done ? `Päivän 10: ${daily.res.filter(Boolean).length}/10` : 'Päivän 10' + (daily.streak && daily.last === addDays(day(), -1) ? `, putki ${daily.streak}` : ''), () => daily.last === day() ? endDaily() : startDaily());
   if (due.length) add(`Kertaa (${Math.min(due.length, 20)})`, startReview); if (!W_) add('Selaa', browse); add('Tulostaulu', () => scores());
   show('homebar', 'home'); setPad('home');
   V = { scope: reg || null, unit: unitOf(set), isReg: set === 'm', borders: true, fill: k => set === 'c' && !k.city ? '#e8eef1' : mix(TINT[k.tint], .22 + .78 * Math.min(level('k', k.id), 4) / 4), label: k => level('k', k.id) >= 2 && (set !== 'c' || k.city) };
@@ -256,7 +259,7 @@ $('help').onclick = () => {
   document.querySelector(`.opt[data-id="${k.id}"]`)?.classList.add('yes'); if ($('typed')) say(k.name, '', 1500); answered(false);
 };
 function begin(g) {
-  G = Object.assign({ hidePool: true, t0: Date.now(), res: {}, tries: 0, total: g.items.length, n: 0 }, g); fx = []; tapFn = null; help(null);
+  move(); G = Object.assign({ hidePool: true, t0: Date.now(), res: {}, tries: 0, total: g.items.length, n: 0 }, g); fx = []; tapFn = null; help(null);
   if (!history.state?.peli) history.pushState({ peli: 1 }, ''); $('prog').style.width = 0; count(); snd('nap');
 }
 const count = () => { $('count').textContent = `${Math.min(G.n + 1, G.total)}/${G.total}`; $('prog').style.width = G.n / G.total * 100 + '%'; };
@@ -266,22 +269,21 @@ function mark(it, skill, ok, free) { send(it, it.id); const r = rkey(G, it, skil
 const RES = ['pala', 'vkartta', 'parit', 'etsi', 'nimea', 'vaakuna'];
 function stash() { // kesken jäänyt kierros talteen
   if (!G || !RES.includes(G.mode) || !$('end').hidden) return; const n = Object.keys(G.res).length;
-  if (n && n < G.items.length) store.set('kesken', { mode: G.mode, set: G.set, reg: G.reg, only: G.only, items: G.items.map(k => k.id), res: G.res, s: Date.now() - G.t0 }); else if (n) store.set('kesken', null);
+  if (n && n < G.items.length) store.set('kesken', { mode: G.mode, set: G.set, reg: G.reg, only: G.only, items: G.items.map(k => k.id), res: G.res, s: (hid || Date.now()) - G.t0 }); else if (n) store.set('kesken', null);
 }
 addEventListener('pagehide', stash);
 async function resume(r) {
-  if (r.set === 'w') { try { await loadWorld(); } catch { return say('Maailmankartta ei latautunut', 'bad'); } }
+  if (r.set === 'w') { const my = move(); try { await loadWorld(); } catch { return my === nav && say('Maailmankartta ei latautunut', 'bad'); } if (my !== nav) return; }
   const items = r.items.map(i => I[i]).filter(Boolean), left = items.filter(k => r.res[k.id] === undefined); conf.set = r.set; if (r.set !== 'm') setArea(r.set, r.reg); saveConf();
   begin({ mode: r.mode, set: r.set, reg: r.reg, skill: ['parit', 'vkartta', 'vaakuna'].includes(r.mode) ? 'v' : 'k', items, only: r.only, res: r.res, n: items.length - left.length, t0: Date.now() - r.s }); launch(left);
 }
 function launch(list) { setGeo(G.set === 'w' ? G.reg || 'w0' : 'fi'); if (G.mode === 'pala' || G.mode === 'vkartta') startTray(list); else if (G.mode === 'parit') startPairs(list); else startQ(list.map(k => ({ type: G.mode, it: k, scope: G.reg || null }))); }
-let starting = false;
 async function start(mode, only) {
   if (starting) return; const set = only ? G?.set ?? conf.set : conf.set, reg = only ? G?.reg ?? areaOf(set) : areaOf(set), skill = ['parit', 'vkartta', 'vaakuna'].includes(mode) ? 'v' : 'k';
   let list = only || itemsOf(set, reg); if (skill === 'v') list = list.filter(k => k.coat);
   if (!list.length) return say('Tältä alueelta ei ole vaakunoita');
-  starting = true; let run = null, items = null; // tulostauluun kelpaavan kierroksen kysymykset arpoo palvelin
-  try { if (!only && list.length >= 5) { const a = await api('alku', { mode, set, reg }, 1800); items = a.items.map(i => I[i]); if (items.every(Boolean)) run = { id: a.r, i: 0, q: [], busy: false, res: null }; else items = null; } } catch {} starting = false;
+  const my = move(); starting = true; let run = null, items = null; // tulostauluun kelpaavan kierroksen kysymykset arpoo palvelin
+  try { if (!only && list.length >= 5) { const a = await api('alku', { mode, set, reg }, 1800); items = a.items.map(i => I[i]); if (items.every(Boolean)) run = { id: a.r, i: 0, q: [], busy: false, res: null }; else items = null; } } catch {} if (my !== nav) return;
   if (run) run.done = new Promise(ok => run.ok = ok); items ||= pick(list, only ? 0 : reg || set === 'm' ? 0 : 20, skill);
   begin({ mode, set, reg, skill, items, only: !!only, run });
   store.set('kesken', null); launch(items);
@@ -339,9 +341,9 @@ function piece(k) {
     b.className = 'pc nimi'; b.innerHTML = `<svg viewBox="0 0 34 42" aria-hidden="true"><path d="M17 40C9 28 4 22 4 15a13 13 0 0 1 26 0c0 7-5 13-13 25z"/><circle cx="17" cy="15" r="5"/></svg><span>${k.name}</span>`;
   } else { b.innerHTML = `<img src="${k.coat}" alt="Vaakuna">`; b.setAttribute('aria-label', 'Vaakuna'); img(k); }
   b.addEventListener('pointerdown', e => {
-    if (drag?.on) return; const s = [e.clientX, e.clientY], id = e.pointerId; drag = { on: false, k, id }; if (e.pointerType === 'mouse') b.setPointerCapture(id);
-    const move = ev => { if (ev.pointerId !== id || !drag) return; const dx = ev.clientX - s[0], dy = ev.clientY - s[1]; if (!drag.on) { const mouse = ev.pointerType === 'mouse'; if (mouse ? Math.hypot(dx, dy) < 6 : wide() ? dx > -7 : dy > -7) return; lift(k, b, ev.pointerType !== 'mouse'); try { b.setPointerCapture(id); } catch {} } drag.x = ev.clientX; drag.y = ev.clientY; };
-    const stop = ev => { if (ev.pointerId !== id) return; b.removeEventListener('pointermove', move); b.removeEventListener('pointerup', stop); b.removeEventListener('pointercancel', stop); const d = drag; drag = null; b.classList.remove('lift'); if (ev.type === 'pointerup' && d?.on) { b.dataset.dragged = 1; setTimeout(() => delete b.dataset.dragged, 50); const [x, y] = d.at(); const r = $('tray').getBoundingClientRect(); if (wide() ? x < r.left : y < r.top) drop(k, x, y); } };
+    if (drag?.on) return; const s = [e.clientX, e.clientY], id = e.pointerId, own = drag = { on: false, k, id }; if (e.pointerType === 'mouse') b.setPointerCapture(id);
+    const move = ev => { if (ev.pointerId !== id || drag !== own) return; const dx = ev.clientX - s[0], dy = ev.clientY - s[1]; if (!drag.on) { const mouse = ev.pointerType === 'mouse'; if (mouse ? Math.hypot(dx, dy) < 6 : wide() ? dx > -7 : dy > -7) return; lift(k, b, ev.pointerType !== 'mouse'); try { b.setPointerCapture(id); } catch {} } drag.x = ev.clientX; drag.y = ev.clientY; };
+    const stop = ev => { if (ev.pointerId !== id) return; b.removeEventListener('pointermove', move); b.removeEventListener('pointerup', stop); b.removeEventListener('pointercancel', stop); const d = drag === own ? own : null; if (d) drag = null; b.classList.remove('lift'); if (ev.type === 'pointerup' && d?.on) { b.dataset.dragged = 1; setTimeout(() => delete b.dataset.dragged, 50); const [x, y] = d.at(); const r = $('tray').getBoundingClientRect(); if (wide() ? x < r.left : y < r.top) drop(k, x, y); } };
     b.addEventListener('pointermove', move); b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop);
   });
   b.onclick = () => { if (b.dataset.dragged) return; G.sel = G.sel === k ? null : k; document.querySelectorAll('.pc').forEach(p => p.classList.toggle('sel', p.dataset.id === G.sel?.id)); snd('nap'); if (G.sel) say('Napauta oikeaa kohtaa kartalla'); };
@@ -377,8 +379,8 @@ function drop(k, x, y) {
 
 /* Kysymykset: etsi, nimeä, vaakuna */
 function startQ(qs) { G.qs = qs; G.shown = new Set(); G.pool = new Set(); show('bar', 'zoom'); $('dock').innerHTML = ''; ask(); }
-function ask() {
-  const q = G.q = G.qs[0]; if (!q) return finish(); G.tries = 0; G.lock = G.told = false; G.shown.clear(); V.mark = null; count(); const k = q.it, D = $('dock'), keep = q.type === 'nimea' && conf.type && !G.daily && $('typed');
+function ask(same) { // same: vastaustapa vaihtui, kysymys ja sen virheet pysyvät
+  const q = G.q = G.qs[0]; if (!q) return finish(); if (!same) G.tries = 0; G.lock = G.told = false; G.shown.clear(); V.mark = null; count(); const k = q.it, D = $('dock'), keep = q.type === 'nimea' && conf.type && !G.daily && $('typed');
   const set = k.isReg ? 'm' : G.set === 'x' ? k.world ? 'w' : 'k' : G.set; setGeo(k.world ? q.scope || 'w0' : 'fi'); G.pool = new Set(itemsOf(set, q.scope).map(i => i.id)); const scope = q.scope; if (!keep) D.innerHTML = '';
   const view = { scope, unit: k.world ? 'w' : k.isReg ? 'm' : 'k', isReg: !!k.isReg }, again = q.again ? 'Vielä kerran: ' : '';
   if (q.type === 'etsi') {
@@ -388,19 +390,23 @@ function ask() {
     else prompt(again + (again ? k.world ? 'mikä maa?' : 'mikä alue?' : k.world ? 'Mikä maa on korostettu?' : 'Mikä alue on korostettu?'), scope ? REG(scope).name : WHOLE(set));
     const same = q.type === 'vaakuna' && !k.isReg ? KUNNAT.filter(i => i.reg === k.reg && (G.set !== 'c' || i.city)) : itemsOf(set, scope); let alt = shuffle(near(k, same, 7), G.rnd).slice(0, 3); if (alt.length < 3) alt = [...alt, ...near(k, (k.isReg ? MAAK : REG(k.reg).own).filter(i => !alt.includes(i)), 3 - alt.length)];
     if (q.type === 'nimea' && conf.type && !G.daily) { typing(D); } else {
-    const box = el('div', 'opts'); for (const o of shuffle([k, ...alt], G.rnd)) { const b = el('button', 'opt', o.name); b.dataset.id = o.id; b.onclick = () => choose(o, b); box.append(b); } D.append(box); if (q.type === 'nimea' && !G.daily) { const l = el('button', 'link', 'Kirjoita nimi itse'); l.onclick = () => { conf.type = true; saveConf(); ask(); $('typed').focus(); }; D.append(l); } } tapFn = null;
+    const box = el('div', 'opts'); for (const o of shuffle([k, ...alt], G.rnd)) { const b = el('button', 'opt', o.name); b.dataset.id = o.id; b.onclick = () => choose(o, b); box.append(b); } D.append(box); if (q.type === 'nimea' && !G.daily) { const l = el('button', 'link', 'Kirjoita nimi itse'); l.onclick = () => { if (G.lock) return; conf.type = true; saveConf(); ask(true); $('typed').focus(); }; D.append(l); } } tapFn = null;
   }
   show('bar', 'zoom', 'dock'); brd(); setPad('dock'); gameView(view);
   if (q.type === 'nimea') { V.mark = k; const f = V.fill; V.fill = i => i === k ? TINT[k.tint] : f(i); V.label = i => i !== k && G.shown.has(i.id); }
   if (q.type === 'vaakuna') { V.label = i => G.shown.has(i.id); }
-  if (!home || home.bb !== scopeBB(scope) || home.pb !== pad.b || cam.z > home.z * 1.03) { fit(scopeBB(scope)); home.pb = pad.b; }
-  if (q.type === 'nimea' && WG && !scope) { const r = 5000; fit([k.lx - r, k.ly - r, k.lx + r, k.ly + r]); home = { ...camFor(WG.bb), bb: WG.bb, pb: pad.b }; } // koko maailmassa korostettu maa tuodaan lähelle
+  if (!home || home.bb !== scopeBB(scope) || home.pb !== pad.b || cam.z > home.z * 1.03 || closeUp(q)) fitQ();
+}
+const closeUp = q => q.type === 'nimea' && WG && !q.scope; // koko maailmassa korostettu maa tuodaan lähelle
+function fitQ() {
+  const q = G.q, k = q.it, r = 5000; fit(scopeBB(q.scope)); home.pb = pad.b;
+  if (closeUp(q)) { fit([k.lx - r, k.ly - r, k.lx + r, k.ly + r]); home = { ...camFor(WG.bb), bb: WG.bb, pb: pad.b }; }
 }
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\s-]+/g, ' ').trim();
 function typing(D) { // kenttä säilyy kysymysten välillä, jotta näppäimistö pysyy auki
   let i = $('typed'); if (i) { i.value = ''; i.className = ''; return; }
   const f = el('form', 'row', `<input type="text" id="typed" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Alueen nimi" aria-label="Alueen nimi"><button class="btn go">Vastaa</button>`); i = f.firstChild;
-  const l = el('button', 'link', 'Näytä vaihtoehdot'); l.onclick = () => { conf.type = false; saveConf(); $('dock').innerHTML = ''; ask(); }; D.append(f, l); f.lastChild.onpointerdown = e => e.preventDefault();
+  const l = el('button', 'link', 'Näytä vaihtoehdot'); l.onclick = () => { if (G.lock) return; conf.type = false; saveConf(); $('dock').innerHTML = ''; ask(true); }; D.append(f, l); f.lastChild.onpointerdown = e => e.preventDefault();
   f.onsubmit = e => {
     e.preventDefault(); if (G.lock) return; const v = norm(i.value), k = G.q.it, same = o => norm(o.name) === v || norm(o.sv) === v || norm(o.name).replace(/ (kunta|tl)$/, '') === v; if (!v) return say('Kirjoita ensin nimi');
     if (same(k)) { snd('ok'); say(k.name, 'ok', 900); flash(k, '#ffffff', 420); return answered(!G.tries); }
@@ -427,7 +433,7 @@ function startPairs(list) {
   const n = list.length, c = Math.ceil(n / 6); G.boards = Array.from({ length: c }, (_, i) => list.slice(Math.round(i * n / c), Math.round((i + 1) * n / c))); show('bar', 'board'); G.err = {}; prompt('Vedä vaakuna nimelle', G.reg ? REG(G.reg).name : G.set === 'w' ? 'Koko maailma' : SETN[G.set]); board();
 }
 function board() {
-  const B = G.boards.shift(); if (!B) return finish(); G.sel = null; G.open = new Set(B.map(k => k.id)); const bin = $('bin'), C = el('div', 'coats'), N = el('div', 'names'); bin.replaceChildren(C, N); C.style.gridTemplateColumns = `repeat(${[0, 1, 2, 3, 2][B.length] || 3},1fr)`;
+  const B = G.boards.shift(); if (!B) return finish(); G.sel = drag = null; G.open = new Set(B.map(k => k.id)); const bin = $('bin'), C = el('div', 'coats'), N = el('div', 'names'); bin.replaceChildren(C, N); C.style.gridTemplateColumns = `repeat(${[0, 1, 2, 3, 2][B.length] || 3},1fr)`;
   const other = k => !B.includes(k) && k.coat, fresh = shuffle(G.boards.flat()), extra = [...new Set([...fresh, ...shuffle(itemsOf(G.set, G.reg).filter(other)), ...near(B[0], (G.reg ? REG(G.reg).own : poolFor(B[0])).filter(other), 6)])].slice(0, Math.max(2, 4 - B.length)), names = [...B, ...extra];
   const add = (box, k, cls, html) => { const b = el('button', cls, html); b.dataset.id = k.id; box.append(b); return b; };
   for (const k of B) { const b = add(C, k, 'ct', `<img src="${k.coat}" alt="Vaakuna" draggable="false">`); img(k); grab(b, k, 'v'); }
@@ -477,17 +483,18 @@ function startReview() {
 }
 const rng = s => { let h = 1779033703; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 3432918353), h = h << 13 | h >>> 19; return () => { h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
 function startDaily() {
-  const r = rng('kartturi' + day()), sorted = KUNNAT.slice().sort((a, b) => b.pop - a.pop), used = new Set(), take = (a, b, v) => { let k; do k = sorted[a + Math.floor(r() * (b - a))]; while (used.has(k) || v && !k.coat); used.add(k); return k; };
+  const today = day(), r = rng('kartturi' + today), sorted = KUNNAT.slice().sort((a, b) => b.pop - a.pop), used = new Set(), take = (a, b, v) => { let k; do k = sorted[a + Math.floor(r() * (b - a))]; while (used.has(k) || v && !k.coat); used.add(k); return k; };
   const plan = [['nimea', 0, 60], ['vaakuna', 0, 60], ['etsi', 0, 60], ['nimea', 40, 150], ['vaakuna', 40, 150], ['etsi', 40, 150], ['vaakuna', 100, 230], ['nimea', 100, 308], ['etsi', 100, 308], ['vaakuna', 150, 308]];
   const qs = plan.map(([type, a, b]) => { const it = take(a, b, type === 'vaakuna'); return { type, it, scope: it.reg }; });
-  begin({ mode: 'paiva', set: 'x', reg: 0, daily: true, log: [], rnd: r, items: qs.map(q => q.it) }); startQ(qs);
+  begin({ mode: 'paiva', set: 'x', reg: 0, daily: true, day: today, log: [], rnd: r, items: qs.map(q => q.it) }); startQ(qs);
 }
-function finishDaily() { snd('loppu'); daily.streak = daily.last === day(-1) ? daily.streak + 1 : 1; daily.last = day(); daily.res = G.log.map(Number); store.set('paiva', daily); endDaily(); }
+function finishDaily() { snd('loppu'); daily.streak = daily.last === addDays(G.day, -1) ? daily.streak + 1 : 1; daily.last = G.day; daily.res = G.log.map(Number); store.set('paiva', daily); endDaily(); }
 function endDaily() {
+  move(); tapFn = null;
   const ok = daily.res.filter(Boolean).length, sq = daily.res.map(v => v ? '🟩' : '🟥').join(''), E = $('end'); if (!history.state?.peli) history.pushState({ peli: 1 }, '');
   E.innerHTML = `<h2>${ok}/10</h2><p style="font-size:24px;letter-spacing:2px">${sq}</p><p>Päivän 10 on kaikille sama. Putki: ${daily.streak} ${daily.streak === 1 ? 'päivä' : 'päivää'}. Uudet kysymykset tulevat keskiyöllä.</p><div class="acts"></div>`;
   const A = E.querySelector('.acts'), b = el('button', 'btn go', 'Jaa tulos'), c = el('button', 'btn', 'Valikko'); c.onclick = leave; A.append(b, c);
-  b.onclick = async () => { const t = `Kartturi ${day().split('-').reverse().map(Number).join('.')}: ${ok}/10\n${sq}\n${location.href.split(/[?#]/)[0]}`; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); say('Tulos kopioitu', 'ok'); } } catch {} };
+  b.onclick = async () => { const t = `Kartturi ${daily.last.split('-').reverse().map(Number).join('.')}: ${ok}/10\n${sq}\n${location.href.split(/[?#]/)[0]}`; try { if (navigator.share) await navigator.share({ text: t }); else { await navigator.clipboard.writeText(t); say('Tulos kopioitu', 'ok'); } } catch {} };
   setGeo('fi'); show('end'); setPad('end'); V = { scope: null, unit: 'm', isReg: true, borders: true, fill: k => mix(TINT[k.tint], .5), label: () => false }; fit(ALLBB);
 }
 
@@ -506,10 +513,11 @@ function browse() {
 }
 
 /* ---------- Käynnistys ---------- */
-let hid = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hid = Date.now(); else { if (hid && G) G.t0 += Date.now() - hid; hid = 0; dirty = true; } });
+// Puhelin voi sulkea taustalle jääneen pelin ilmoittamatta, joten kierros tallennetaan jo piiloon mennessä
+let hid = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) { hid = Date.now(); stash(); } else { if (hid && G) G.t0 += Date.now() - hid; hid = 0; dirty = true; if (!G && !$('home').hidden && homeDay !== day()) goHome(true); } });
 addEventListener('resize', () => { resize(); if (home) { const s = ['home', 'tray', 'dock', 'end', 'browse'].find(i => !$(i).hidden); setPad(s); fit(home.bb, true); } });
 document.addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault());
 if (history.state?.peli) history.replaceState(null, '');
 addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') { if (e.key === 'Escape') e.target.blur(); return; } if (e.key === 'Escape' && G && !$('areas').open && !$('scores').open) leave(); const o = document.querySelectorAll('.opt')[e.key - 1]; if (o && !$('dock').hidden) o.click(); });
-window.visualViewport?.addEventListener('resize', () => { const v = visualViewport, k = Math.max(0, innerHeight - v.height - v.offsetTop); for (const i of ['dock', 'browse']) $(i).style.transform = k > 80 ? `translateY(${-k}px)` : ''; if (k > 80 && !$('dock').hidden && G?.q) { pad.b = $('dock').offsetHeight + k + 14; fit(scopeBB(G.q.scope)); home.pb = $('dock').offsetHeight + 14; } });
+window.visualViewport?.addEventListener('resize', () => { const v = visualViewport, k = Math.max(0, innerHeight - v.height - v.offsetTop); for (const i of ['dock', 'browse']) $(i).style.transform = k > 80 ? `translateY(${-k}px)` : ''; const old = kb; kb = k > 80 ? k : 0; if (kb !== old && !$('dock').hidden && G?.q) { setPad('dock'); fitQ(); } });
 resize(); goHome(true); document.fonts?.ready.then(() => { dirty = true; }); requestAnimationFrame(frame);

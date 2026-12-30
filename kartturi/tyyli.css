@@ -117,12 +117,12 @@ dialog::backdrop{background:#17324a99}
 #areas button[aria-current=true]{background:#fff3c8}
 #areas small{color:var(--mute);font-size:14px;line-height:1.35;display:grid;grid-template-columns:auto 62px;gap:2px 8px;align-items:center}
 #areas u{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--ok) var(--p),var(--line) 0)}
-@media (min-width:820px){
- .sheet{left:auto;right:16px;bottom:16px;width:400px;border-radius:20px;max-height:calc(100svh - 32px);padding:18px}
+@media (min-width:820px),(max-height:500px) and (orientation:landscape){
+ .sheet{left:auto;right:16px;bottom:16px;width:min(400px,50vw);border-radius:20px;max-height:calc(100svh - 32px);padding:18px}
  #home{top:50%;bottom:auto;transform:translateY(-50%)}
- #bar{left:16px;right:auto;width:min(560px,calc(100vw - 32px));top:16px}
+ #bar{left:16px;right:auto;width:min(560px,calc(100vw - 292px));top:16px}
  #say{left:296px}
- #homebar{right:430px;padding:24px 0 0 28px}
+ #homebar{right:calc(min(400px,50vw) + 30px);padding:24px 0 0 28px}
  #zoom{right:auto;left:16px;top:auto;bottom:16px}
  #tray{left:auto;top:0;width:260px;flex-wrap:wrap;align-content:flex-start;overflow:hidden auto;touch-action:pan-y;padding:14px;align-items:flex-start}
  .pc{width:112px;touch-action:pan-y}
